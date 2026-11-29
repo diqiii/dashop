@@ -105,6 +105,20 @@
         .plat-dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; }
         .empty-note { color: var(--muted); font-size: 13px; padding: 10px 0; }
 
+        /* ===== Kartu Alasan Batal, Retur & Gagal Kirim ===== */
+        #reasonSummaryStats { grid-template-columns: repeat(3, 1fr); margin-bottom: 14px; }
+        .reason-grid { display:grid; grid-template-columns: repeat(3, 1fr); gap:14px; }
+        .reason-card-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; gap:8px; }
+        .reason-card-title { font-size:13.5px; font-weight:700; color:var(--navy-2); }
+        .reason-pill { font-size:11px; font-weight:700; padding:3px 9px; border-radius:999px; white-space:nowrap; }
+        .reason-pill.red { background:#fee2e2; color:var(--red); }
+        .reason-pill.amber { background:#fef3c7; color:var(--amber); }
+        .reason-pill.blue { background:#dbeafe; color:var(--blue); }
+        .reason-list { display:flex; flex-direction:column; gap:10px; max-height:290px; overflow-y:auto; padding-right:2px; }
+        .reason-item-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; font-size:12.5px; margin-bottom:4px; }
+        .reason-item-name { color:var(--navy-2); font-weight:500; line-height:1.35; word-break:break-word; }
+        .reason-item-count { font-weight:700; color:var(--muted); white-space:nowrap; font-size:12px; }
+
         /* ===== Grafik Tren Penjualan ===== */
         .chart-select { border:1.5px solid var(--border); border-radius:9px; padding:8px 12px; font-size:13px; font-weight:600; color:var(--navy-2); background:#fff; cursor:pointer; }
         #salesChartContainer svg text { font-family:'Inter',sans-serif; }
@@ -117,7 +131,7 @@
             .page-header h1 { font-size: 19px; }
             .page-header .badge { width:38px; height:38px; font-size:17px; border-radius:10px; }
             .grid-upload { grid-template-columns: 1fr; }
-            .two-col { grid-template-columns: 1fr; }
+            .two-col, #reasonSummaryStats, .reason-grid { grid-template-columns: 1fr; }
             #orderStats, #financeStats, .stat-grid { grid-template-columns: repeat(2,1fr); }
             .stat-card .val { font-size:17px; }
             .period-label { min-width:96px; font-size:12.5px; }
@@ -258,6 +272,10 @@
                 <table class="dash-table" id="platformTable"></table>
             </div>
         </div>
+
+        <div class="section-title">Rincian Alasan Batal, Retur &amp; Gagal Kirim</div>
+        <div class="stat-grid" id="reasonSummaryStats"></div>
+        <div class="reason-grid" id="reasonCardsGrid"></div>
     </div>
 
     <details id="noSkuDetails">
@@ -289,7 +307,7 @@
             <input type="text" id="returSearchInput" placeholder="🔍 Cari No. Pesanan atau No. Resi..." oninput="renderReturList()" style="width:100%; padding:10px 12px; border:1.5px solid var(--border); border-radius:9px; font-family:'Inter',sans-serif; font-size:13.5px; margin-bottom:14px;">
             <div class="table-wrapper">
                 <table id="returTable">
-                    <thead><tr><th>No. Pesanan</th><th>No. Resi</th><th>Tanggal</th><th>Platform</th><th>Modal (HPP)</th><th>Sampai Gudang</th></tr></thead>
+                    <thead><tr><th>No. Pesanan</th><th>No. Resi</th><th>Tanggal</th><th>Platform</th><th>Jenis &amp; Alasan</th><th>Modal (HPP)</th><th>Sampai Gudang</th></tr></thead>
                     <tbody id="returTableBody"></tbody>
                 </table>
             </div>
@@ -462,6 +480,38 @@
         return "Diproses / Lainnya";
     }
 
+    function escapeHtml(str) {
+        return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    // Pisahkan sub-jenis untuk order bermasalah agar alasan batal, gagal kirim, dan retur bisa dirinci terpisah.
+    function classifyReturnSubType(statusText, isCancelled, hasReturnSignal) {
+        let bucket = classifyStatus(statusText, isCancelled, hasReturnSignal);
+        if (bucket === "Dibatalkan") return "Batal Murni";
+        if (bucket === "Retur / Pengembalian") {
+            let sl = (statusText || "").toLowerCase();
+            let isGagalKirim = (sl.includes("gagal") && (sl.includes("kirim") || sl.includes("pengiriman") || sl.includes("paket") || sl.includes("terkirim"))) ||
+                sl.includes("hilang") || sl.includes("return to seller") || /\brts\b/.test(sl);
+            return isGagalKirim ? "Gagal Kirim / Hilang" : "Retur / Pengembalian";
+        }
+        return null;
+    }
+
+    function extractReasonText(statusText) {
+        let s = String(statusText || "").trim();
+        if (!s) return "Tidak ada keterangan alasan";
+        let sepIdx = s.indexOf(" - ");
+        if (sepIdx !== -1) {
+            let reason = s.slice(sepIdx + 3).trim();
+            return reason || "Tidak ada keterangan alasan";
+        }
+        let sl = s.toLowerCase();
+        if (sl === "dibatalkan" || sl === "batal" || sl === "cancelled" || sl === "canceled") {
+            return "Tidak ada keterangan alasan";
+        }
+        return s;
+    }
+
     // ============== AGREGASI DASHBOARD (berdasarkan set order yang sudah difilter periode) ==============
     function computeDashboardData(orders, adEntries) {
         let d = {
@@ -469,11 +519,33 @@
             totalOmset: 0, totalGMV: 0, totalHPP: 0, totalLaba: 0,
             pendingPencairanHPP: 0, pendingPencairanCount: 0,
             platform: {},
-            adSpend: { shopee: 0, tiktok: 0 }
+            adSpend: { shopee: 0, tiktok: 0 },
+            reasonBreakdown: {
+                batal: { count: 0, gmv: 0, reasons: {} },
+                gagalKirim: { count: 0, hpp: 0, reasons: {} },
+                retur: { count: 0, hpp: 0, reasons: {} }
+            }
         };
         orders.forEach(o => {
             let bucket = classifyStatus(o.status, o.isCancelled, o.hasReturnSignal);
             d.buckets[bucket] = (d.buckets[bucket] || 0) + 1;
+            let subType = classifyReturnSubType(o.status, o.isCancelled, o.hasReturnSignal);
+            if (subType) {
+                let reason = extractReasonText(o.status);
+                if (subType === "Batal Murni") {
+                    d.reasonBreakdown.batal.count++;
+                    d.reasonBreakdown.batal.gmv += (o.rawGmv !== undefined ? o.rawGmv : (o.gmv || 0));
+                    d.reasonBreakdown.batal.reasons[reason] = (d.reasonBreakdown.batal.reasons[reason] || 0) + 1;
+                } else if (subType === "Gagal Kirim / Hilang") {
+                    d.reasonBreakdown.gagalKirim.count++;
+                    d.reasonBreakdown.gagalKirim.hpp += o.hpp || 0;
+                    d.reasonBreakdown.gagalKirim.reasons[reason] = (d.reasonBreakdown.gagalKirim.reasons[reason] || 0) + 1;
+                } else {
+                    d.reasonBreakdown.retur.count++;
+                    d.reasonBreakdown.retur.hpp += o.hpp || 0;
+                    d.reasonBreakdown.retur.reasons[reason] = (d.reasonBreakdown.retur.reasons[reason] || 0) + 1;
+                }
+            }
             d.totalOmset += o.omset;
             d.totalGMV += o.gmv || 0;
             d.totalHPP += o.hpp;
@@ -1329,6 +1401,7 @@
                 isPending: isPending,
                 omset: orderOmset,
                 gmv: orderGMV,
+                rawGmv: p.gmv || 0,
                 hpp: orderHPP,
                 laba: orderLaba,
                 labaKnown: labaKnown
@@ -1468,7 +1541,7 @@
         if (returList.length === 0) {
             info.innerText = "— tidak ada retur";
             info.style.color = "var(--green)";
-            body.innerHTML = `<tr><td colspan="6" class="empty-note">Tidak ada pesanan retur saat ini. 👍</td></tr>`;
+            body.innerHTML = `<tr><td colspan="7" class="empty-note">Tidak ada pesanan retur saat ini. 👍</td></tr>`;
             return;
         }
 
@@ -1486,16 +1559,20 @@
         info.innerText = `— ${confirmedCount}/${sorted.length} sudah dikonfirmasi sampai gudang` + (modalBerisiko > 0 ? `, modal belum dikonfirmasi: ${fmtRupiah(modalBerisiko)}` : '');
         info.style.color = modalBerisiko > 0 ? "var(--amber)" : "var(--green)";
 
-        // Filter pencarian berdasarkan No. Pesanan / No. Resi (summary di atas tetap hitung SEMUA retur,
+        // Filter pencarian berdasarkan No. Pesanan / No. Resi / Alasan (summary di atas tetap hitung SEMUA retur,
         // cuma tabelnya yang disaring biar gampang nyari 1 pesanan spesifik)
         const searchInput = document.getElementById('returSearchInput');
         const searchTerm = searchInput ? searchInput.value.trim().toLowerCase() : '';
         let filtered = searchTerm
-            ? sorted.filter(r => String(r.noPesanan).toLowerCase().includes(searchTerm) || String(r.resi).toLowerCase().includes(searchTerm))
+            ? sorted.filter(r =>
+                String(r.noPesanan).toLowerCase().includes(searchTerm) ||
+                String(r.resi).toLowerCase().includes(searchTerm) ||
+                String(r.status || '').toLowerCase().includes(searchTerm)
+            )
             : sorted;
 
         if (filtered.length === 0) {
-            body.innerHTML = `<tr><td colspan="6" class="empty-note">Tidak ada pesanan retur yang cocok dengan pencarian "${searchTerm}".</td></tr>`;
+            body.innerHTML = `<tr><td colspan="7" class="empty-note">Tidak ada pesanan retur yang cocok dengan pencarian "${escapeHtml(searchTerm)}".</td></tr>`;
             return;
         }
 
@@ -1506,11 +1583,18 @@
             let checked = isConfirmed ? "checked" : "";
             let rowStyle = isConfirmed ? 'style="background:var(--green-bg);"' : '';
             let hppLabel = isConfirmed ? `${fmtRupiah(r.hpp)} <span style="color:var(--green); font-size:11px;">✓ HPP dinolkan</span>` : fmtRupiah(r.hpp);
+            let subType = classifyReturnSubType(r.status, false, true);
+            let badgeCls = subType === "Gagal Kirim / Hilang" ? "amber" : "blue";
+            let reasonTxt = extractReasonText(r.status);
             return `<tr ${rowStyle}>
-                <td>${r.noPesanan}</td>
-                <td>${r.resi || '-'}</td>
+                <td>${escapeHtml(r.noPesanan)}</td>
+                <td>${escapeHtml(r.resi || '-')}</td>
                 <td>${tgl}</td>
-                <td>${r.platform}</td>
+                <td>${escapeHtml(r.platform)}</td>
+                <td style="max-width:280px; white-space:normal;">
+                    <span class="reason-pill ${badgeCls}" style="display:inline-block; margin-bottom:4px;">${escapeHtml(subType || 'Retur')}</span>
+                    <div style="font-size:12px; color:var(--navy-2);">${escapeHtml(reasonTxt)}</div>
+                </td>
                 <td>${hppLabel}</td>
                 <td style="text-align:center;">
                     <input type="checkbox" ${checked} onchange="toggleReturConfirm('${r.noPesanan}', this.checked)" style="width:18px; height:18px; cursor:pointer;">
@@ -1647,7 +1731,8 @@
 
                     let statusPesananRaw = String(pClean["Status Pesanan"] || pClean["Order Status"] || pClean["Order status"] || "").trim();
                     let alasanPembatalan = String(pClean["Alasan Pembatalan"] || pClean["Cancel Reason"] || "").trim();
-                    let alasanLower = alasanPembatalan.toLowerCase();
+                    let alasanPengembalian = String(pClean["Alasan Pengembalian"] || pClean["Return Reason"] || pClean["Cancelation/Return Reason"] || "").trim();
+                    let alasanLower = `${alasanPembatalan} ${alasanPengembalian}`.toLowerCase();
 
                     // Sebagian order berstatus "Batal"/"Dibatalkan" itu SEBENARNYA RTS (paket sudah
                     // dikirim tapi gagal terkirim/balik ke gudang) ATAU paket HILANG di perjalanan —
@@ -1658,11 +1743,6 @@
 
                     let statusRawLower = statusPesananRaw.toLowerCase();
                     let isCancelledMurni = (statusRawLower.includes("batal") || statusRawLower.includes("cancel")) && !isGagalKirim;
-
-                    // Status yang disimpan & dipakai buat klasifikasi digabung dengan alasannya —
-                    // lebih informatif ditampilkan, dan otomatis kebaca sebagai Retur/RTS oleh
-                    // classifyStatus (yang mendeteksi kombinasi kata "gagal"+"kirim"/"pengiriman").
-                    let status = alasanPembatalan ? `${statusPesananRaw} - ${alasanPembatalan}` : statusPesananRaw;
                     let isCancelled = isCancelledMurni;
 
                     // Sinyal retur dari kolom TERPISAH (bukan dari Status Pesanan utama) — Shopee:
@@ -1677,6 +1757,22 @@
                     let hasReturnSignal = returnedQtyShopee > 0 || returnedQtyTiktok > 0 ||
                         (!!statusPembatalanPengembalian && statusPembatalanPengembalian.toLowerCase() !== 'nan') ||
                         (!!cancelationReturnType && cancelationReturnType.toLowerCase() !== 'cancel' && cancelationReturnType.toLowerCase() !== 'nan');
+
+                    // Gabungkan semua teks alasan yang tersedia (pembatalan, gagal kirim, pengembalian) ke status
+                    let reasonParts = [];
+                    [
+                        alasanPembatalan,
+                        alasanPengembalian,
+                        statusPembatalanPengembalian.toLowerCase() !== 'nan' ? statusPembatalanPengembalian : '',
+                        (cancelationReturnType.toLowerCase() !== 'nan' && cancelationReturnType.toLowerCase() !== 'cancel') ? cancelationReturnType : ''
+                    ].forEach(part => {
+                        if (!part) return;
+                        let pLow = part.toLowerCase();
+                        if (statusRawLower.includes(pLow)) return;
+                        if (reasonParts.some(r => r.toLowerCase() === pLow)) return;
+                        reasonParts.push(part);
+                    });
+                    let status = reasonParts.length ? `${statusPesananRaw} - ${reasonParts.join(' | ')}` : statusPesananRaw;
 
                     let isShopee = pClean["No. Pesanan"] !== undefined;
                     let platform = isShopee ? "Shopee" : "Tiktok";
@@ -2016,6 +2112,68 @@
             </div>`;
         });
         document.getElementById('statusBars').innerHTML = barsHtml;
+
+        // --- Kartu ringkasan & rincian alasan Batal, Gagal Kirim, Retur ---
+        const rb = d.reasonBreakdown || {
+            batal: { count: 0, gmv: 0, reasons: {} },
+            gagalKirim: { count: 0, hpp: 0, reasons: {} },
+            retur: { count: 0, hpp: 0, reasons: {} }
+        };
+        const reasonSummaryCards = [
+            {
+                lbl: "Batal Murni (Sebelum Kirim)",
+                val: rb.batal.count,
+                cls: "red",
+                sub: `${(rb.batal.count / total * 100).toFixed(1)}% dari total • GMV batal ${fmtRupiah(rb.batal.gmv)}`
+            },
+            {
+                lbl: "Gagal Kirim / Paket Hilang",
+                val: rb.gagalKirim.count,
+                cls: "amber",
+                sub: `${(rb.gagalKirim.count / total * 100).toFixed(1)}% dari total • HPP berisiko ${fmtRupiah(rb.gagalKirim.hpp)}`
+            },
+            {
+                lbl: "Retur / Pengembalian Barang & Dana",
+                val: rb.retur.count,
+                cls: "blue",
+                sub: `${(rb.retur.count / total * 100).toFixed(1)}% dari total • HPP terdampak ${fmtRupiah(rb.retur.hpp)}`
+            }
+        ];
+        document.getElementById('reasonSummaryStats').innerHTML = reasonSummaryCards.map(c => `
+            <div class="stat-card ${c.cls}">
+                <div class="lbl">${c.lbl}</div>
+                <div class="val">${c.val}</div>
+                <div class="sub">${c.sub}</div>
+            </div>`).join('');
+
+        const reasonGroups = [
+            { title: "❌ Alasan Dibatalkan", data: rb.batal, pillCls: "red", barColor: "var(--red)", empty: "Tidak ada pesanan batal pada periode ini." },
+            { title: "🚚 Alasan Gagal Kirim / Hilang", data: rb.gagalKirim, pillCls: "amber", barColor: "var(--amber)", empty: "Tidak ada pesanan gagal kirim pada periode ini." },
+            { title: "↩️ Alasan Retur / Pengembalian", data: rb.retur, pillCls: "blue", barColor: "var(--blue)", empty: "Tidak ada pengajuan retur/refund pada periode ini." }
+        ];
+        document.getElementById('reasonCardsGrid').innerHTML = reasonGroups.map(g => {
+            const entries = Object.entries(g.data.reasons || {}).sort((a, b) => b[1] - a[1]);
+            const groupTotal = g.data.count || 1;
+            const listHtml = entries.length
+                ? `<div class="reason-list">${entries.map(([reason, cnt]) => {
+                    const pct = (cnt / groupTotal * 100).toFixed(1);
+                    return `<div>
+                        <div class="reason-item-top">
+                            <span class="reason-item-name">${escapeHtml(reason)}</span>
+                            <span class="reason-item-count">${cnt} (${pct}%)</span>
+                        </div>
+                        <div class="bar-track" style="height:6px;"><div class="bar-fill" style="width:${pct}%; background:${g.barColor}"></div></div>
+                    </div>`;
+                }).join('')}</div>`
+                : `<div class="empty-note">${g.empty}</div>`;
+            return `<div class="panel">
+                <div class="reason-card-head">
+                    <div class="reason-card-title">${g.title}</div>
+                    <span class="reason-pill ${g.pillCls}">${g.data.count} pesanan</span>
+                </div>
+                ${listHtml}
+            </div>`;
+        }).join('');
 
         // --- Tabel per platform ---
         const dotColor = { "Shopee": "var(--shopee)", "Tiktok": "var(--tiktok2)" };

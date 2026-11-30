@@ -761,11 +761,12 @@
         };
         const unconfirmedRetur = returList.filter(r => !returConfirmations[r.noPesanan]).length;
         const pendingHilang = hilangList.filter(h => !(h.omset !== "" && h.omset > 0) && !returConfirmations[h.noPesanan]).length;
+        const visibleUnclassifiedCount = allUnclassifiedEntries.filter(e => !isWithdrawalDescription(e.description)).length;
         setBadge('navBadgeOrders', allOrders.length);
         setBadge('navBadgeRetur', unconfirmedRetur);
         setBadge('navBadgeHilang', pendingHilang);
         setBadge('navBadgeNoSku', itemsTanpaSKU.length);
-        setBadge('navBadgeAnomali', ordersTanpaStatus.length + allUnclassifiedEntries.length);
+        setBadge('navBadgeAnomali', ordersTanpaStatus.length + visibleUnclassifiedCount);
 
         const homePill = document.getElementById('homeOrderCountPill');
         if (homePill) {
@@ -1535,6 +1536,16 @@
         });
     }
 
+    function isWithdrawalDescription(desc) {
+        const s = String(desc || "").toLowerCase();
+        return s.includes("penarikan") ||
+            s.includes("tarik dana") ||
+            s.includes("withdraw") ||
+            s.includes("payout") ||
+            s.includes("pencairan ke rekening") ||
+            s.includes("transfer ke rekening");
+    }
+
     function extractSaldo(rawArray) {
         let map = {};
         let adSpend = { shopee: 0, tiktok: 0 };
@@ -1584,14 +1595,15 @@
                 
                 if (isNaN(val)) val = undefined;
 
-                // Baris biaya iklan (bukan baris order) — dikenali dari kolom deskripsi/jenis transaksi
-                let descIdx = descIdxPrimary !== -1 ? descIdxPrimary : descIdxFallback;
-                let desc = descIdx !== -1 ? String(row[descIdx] || "").trim() : "";
-                let descLower = desc.toLowerCase();
+                // Baris biaya iklan & penarikan dana (bukan baris order) — dikenali dari kolom deskripsi/jenis transaksi
+                let descPrimary = descIdxPrimary !== -1 ? String(row[descIdxPrimary] || "").trim() : "";
+                let descFallback = descIdxFallback !== -1 ? String(row[descIdxFallback] || "").trim() : "";
+                let desc = descPrimary || descFallback;
+                let descCombinedLower = `${descPrimary} ${descFallback}`.toLowerCase();
                 let adPlatform = null;
-                if (descLower.includes("isi ulang") && descLower.includes("iklan")) {
+                if (descCombinedLower.includes("isi ulang") && descCombinedLower.includes("iklan")) {
                     adPlatform = "shopee";
-                } else if (descLower.includes("pembayaran iklan") || descLower.includes("gmv pay deduction") || (descLower.includes("iklan") && descLower.includes("gmv"))) {
+                } else if (descCombinedLower.includes("pembayaran iklan") || descCombinedLower.includes("gmv pay deduction") || (descCombinedLower.includes("iklan") && descCombinedLower.includes("gmv"))) {
                     adPlatform = "tiktok";
                 }
                 if (adPlatform) {
@@ -1600,11 +1612,12 @@
                     adSpendEntries.push({ platform: adPlatform, amount: amount, timestamp: parseDateCustom(dateVal) });
                 }
 
+                let isWithdrawal = isWithdrawalDescription(descCombinedLower);
                 if (noPes) {
                     if (!map[noPes]) map[noPes] = { omset: val, date: dateVal };
                     else if (val !== undefined) map[noPes].omset = (map[noPes].omset !== undefined ? map[noPes].omset : 0) + val;
-                } else if (!adPlatform && val !== undefined && val !== 0) {
-                    // Baris ini punya nominal, tapi TIDAK ada No. Pesanan DAN bukan biaya iklan yang dikenali —
+                } else if (!adPlatform && !isWithdrawal && val !== undefined && val !== 0) {
+                    // Baris ini punya nominal, tapi TIDAK ada No. Pesanan, bukan iklan, dan bukan penarikan dana —
                     // kemungkinan refund, penalti, biaya lain, atau transaksi baru yang belum dikenali sistem.
                     unclassified.push({ description: desc || "(tanpa keterangan)", amount: val, timestamp: parseDateCustom(dateVal) });
                 }
@@ -1898,18 +1911,19 @@
         // --- Transaksi pencairan tidak terklasifikasi ---
         const infoTrans = document.getElementById('anomaliTransSummaryInfo');
         const bodyTrans = document.getElementById('anomaliTransTableBody');
-        if (allUnclassifiedEntries.length === 0) {
+        const visibleUnclassified = allUnclassifiedEntries.filter(e => !isWithdrawalDescription(e.description));
+        if (visibleUnclassified.length === 0) {
             infoTrans.innerText = "— tidak ada transaksi tidak dikenali";
             infoTrans.style.color = "var(--green)";
             bodyTrans.innerHTML = `<tr><td colspan="3" class="empty-note">Semua transaksi di file pencairan sudah terklasifikasi. 👍</td></tr>`;
         } else {
-            infoTrans.innerText = `— ${allUnclassifiedEntries.length} transaksi perlu dicek`;
+            infoTrans.innerText = `— ${visibleUnclassified.length} transaksi perlu dicek`;
             infoTrans.style.color = "var(--red)";
-            let sorted = [...allUnclassifiedEntries].sort((a, b) => b.timestamp - a.timestamp);
+            let sorted = [...visibleUnclassified].sort((a, b) => b.timestamp - a.timestamp);
             bodyTrans.innerHTML = sorted.map(e => {
                 let d = new Date(e.timestamp);
                 let tgl = e.timestamp ? `${d.getDate()} ${bulan[d.getMonth()]} ${d.getFullYear()}` : "-";
-                return `<tr><td>${tgl}</td><td>${e.description}</td><td>${fmtRupiah(e.amount)}</td></tr>`;
+                return `<tr><td>${tgl}</td><td>${escapeHtml(e.description)}</td><td>${fmtRupiah(e.amount)}</td></tr>`;
             }).join('');
         }
     }

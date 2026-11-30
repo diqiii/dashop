@@ -8,154 +8,261 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
+        /* ================================================================
+           Design system — Dashop
+           Catatan: nama variabel lama (--navy-2, --green-bg, dst) dipertahankan
+           karena dipakai juga oleh inline style yang dirender JavaScript.
+           ================================================================ */
         :root {
-            --navy:#131b33; --navy-2:#1e2a4a;
-            --green:#16a34a; --green-bg:#e9f9ee;
-            --red:#dc2626; --red-bg:#fdecec;
-            --amber:#d97706; --amber-bg:#fef6e7;
-            --blue:#2563eb; --blue-bg:#eaf0fe;
+            --navy:#0b1220; --navy-2:#0f172a;
+            --text:#0f172a; --text-2:#334155; --muted:#64748b; --subtle:#94a3b8;
+            --bg:#f5f6f8; --surface:#ffffff; --bg-soft:#f8fafc;
+            --border:#e5e7eb; --border-strong:#d5d9e0;
+            --primary:#0f172a; --primary-hover:#1e293b;
+            --focus:rgba(79,70,229,.22); --focus-border:#6366f1;
+            --green:#059669; --green-bg:#ecfdf5;
+            --red:#dc2626; --red-bg:#fef2f2;
+            --amber:#d97706; --amber-bg:#fffbeb;
+            --blue:#2563eb; --blue-bg:#eff6ff;
+            --purple:#7c3aed; --purple-bg:#f5f3ff;
             --shopee:#ee4d2d; --tiktok2:#0891a8;
-            --muted:#6b7280; --border:#e6e9f2; --bg-soft:#f7f8fc;
+            --radius:12px; --radius-sm:8px;
+            --shadow-sm:0 1px 2px rgba(15,23,42,.04);
+            --shadow:0 1px 2px rgba(15,23,42,.04), 0 6px 16px rgba(15,23,42,.05);
         }
-        * { box-sizing: border-box; }
-        html { -webkit-text-size-adjust: 100%; }
-        body { font-family:'Inter',-apple-system,sans-serif; padding: 28px 16px; background:#eef0f6; color:#1a1f2e; margin:0; -webkit-font-smoothing:antialiased; }
-        .container { position:relative; background: #fff; padding: 34px 36px 40px; border-radius: 20px; box-shadow: 0 1px 3px rgba(20,30,60,.06), 0 12px 32px rgba(20,30,60,.06); max-width: 1180px; margin: auto; overflow:hidden; }
-        .container::before { content:''; position:absolute; top:0; left:0; right:0; height:4px; background:linear-gradient(90deg, var(--blue), var(--green), var(--amber)); }
+        * { box-sizing:border-box; }
+        html { -webkit-text-size-adjust:100%; }
+        body {
+            margin:0; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+            font-size:14px; line-height:1.5; color:var(--text); background:var(--bg);
+            -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+        }
+        .ic { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
 
-        .page-header { margin-bottom: 24px; display:flex; align-items:flex-start; gap:14px; }
-        .page-header .badge { flex-shrink:0; width:44px; height:44px; border-radius:12px; background:linear-gradient(135deg, var(--navy-2), #33437a); display:flex; align-items:center; justify-content:center; font-size:20px; }
-        .page-header h1 { font-size: 22px; font-weight: 800; margin: 0 0 4px; letter-spacing:-.01em; }
-        .page-header p { font-size: 13.5px; color: var(--muted); margin: 0; line-height:1.5; }
+        /* ===== Top bar ===== */
+        .topbar { position:sticky; top:0; z-index:50; background:rgba(255,255,255,.88); backdrop-filter:saturate(180%) blur(10px); -webkit-backdrop-filter:saturate(180%) blur(10px); border-bottom:1px solid var(--border); }
+        .topbar-inner { max-width:1240px; margin:0 auto; padding:12px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+        .brand { display:flex; align-items:center; gap:12px; min-width:0; }
+        .brand-mark { width:34px; height:34px; border-radius:9px; background:var(--navy-2); color:#fff; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+        .brand-mark .ic { width:18px; height:18px; }
+        .brand-name { font-weight:700; font-size:15px; letter-spacing:-.01em; line-height:1.25; }
+        .brand-sub { font-size:12px; color:var(--muted); line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .topbar-actions { display:flex; align-items:center; gap:10px; flex-shrink:0; }
+        .btn-link { display:inline-flex; align-items:center; gap:7px; font-size:13px; font-weight:500; color:var(--text-2); text-decoration:none; padding:7px 12px; border-radius:8px; border:1px solid var(--border); background:#fff; transition:background .15s, border-color .15s, color .15s; }
+        .btn-link:hover { background:var(--bg-soft); border-color:var(--border-strong); color:var(--text); }
 
-        label { font-weight: 600; display: block; margin-bottom: 6px; font-size: 14px; color: #1a1f2e; }
-        input[type="file"] { width: 100%; font-size: 12.5px; margin-bottom: 4px; color: var(--muted); }
-        .note { font-size: 11.5px; color: var(--muted); display: block; line-height:1.4; }
+        /* ===== Layout ===== */
+        .container { max-width:1240px; margin:0 auto; padding:28px 24px 48px; }
+        .page-intro { margin-bottom:20px; }
+        .page-intro h1 { font-size:22px; font-weight:700; letter-spacing:-.02em; margin:0 0 4px; }
+        .page-intro p { margin:0; color:var(--muted); font-size:13.5px; }
 
-        button { font-family:'Inter',sans-serif; background-color: var(--navy-2); color: white; border: none; padding: 11px 18px; border-radius: 9px; cursor: pointer; font-weight: 600; font-size: 14px; transition: background .15s ease, transform .1s ease; }
-        button:hover { background-color: #28345a; }
-        button:active { transform: scale(.98); }
-        button.btn-block { width: 100%; margin-top: 6px; }
-        button.btn-outline { background: #fff; color: var(--navy-2); border: 1.5px solid var(--border); }
-        button.btn-outline:hover { background: var(--bg-soft); }
-        button.btn-success { background-color: var(--green); }
-        button.btn-success:hover { background-color: #128a3e; }
-        button.btn-ghost { background: var(--bg-soft); color: var(--navy-2); padding: 8px 12px; font-size: 13px; }
-        button.btn-ghost:hover { background: var(--border); }
+        .section-title, .group-label { display:flex; align-items:center; gap:12px; font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin:28px 0 10px; }
+        .group-label { margin:36px 0 0; }
+        .group-label::after { content:''; flex:1; height:1px; background:var(--border); }
 
-        select { font-family:'Inter',sans-serif; }
+        /* ===== Form controls ===== */
+        label { display:block; font-weight:600; font-size:13px; margin-bottom:6px; color:var(--text); }
+        .note { display:block; font-size:12px; color:var(--muted); line-height:1.55; }
+        .input, input[type="text"], input[type="password"], input[type="date"] {
+            width:100%; padding:9px 12px; border:1px solid var(--border-strong); border-radius:var(--radius-sm);
+            font:inherit; font-size:13.5px; color:var(--text); background:#fff; transition:border-color .15s, box-shadow .15s;
+        }
+        .input::placeholder, input::placeholder { color:var(--subtle); }
+        input:focus, select:focus { outline:none; border-color:var(--focus-border); box-shadow:0 0 0 3px var(--focus); }
+        input[type="file"] { width:100%; font:inherit; font-size:12.5px; color:var(--muted); margin-bottom:6px; }
+        input[type="file"]::file-selector-button { font:inherit; font-size:12.5px; font-weight:500; margin-right:10px; padding:7px 12px; border:1px solid var(--border-strong); border-radius:7px; background:#fff; color:var(--text); cursor:pointer; transition:background .15s, border-color .15s; }
+        input[type="file"]::file-selector-button:hover { background:var(--bg-soft); border-color:#c4c9d2; }
+        input[type="checkbox"] { accent-color:var(--navy-2); }
+        select { font:inherit; }
+        .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px; }
+        .form-grid label { font-size:12.5px; margin-bottom:5px; }
 
-        .grid-upload { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
-        .box { border: 1.5px solid var(--border); padding: 16px; border-radius: 12px; background: var(--bg-soft); transition: border-color .15s ease; }
-        .box.accent { background: var(--blue-bg); border-color: #c7d7fb; }
+        /* ===== Buttons ===== */
+        button {
+            font:inherit; display:inline-flex; align-items:center; justify-content:center; gap:7px;
+            background:var(--primary); color:#fff; border:1px solid var(--primary); padding:9px 16px; border-radius:var(--radius-sm);
+            cursor:pointer; font-weight:600; font-size:13.5px; line-height:1.25; transition:background .15s, border-color .15s, box-shadow .15s, color .15s;
+        }
+        button:hover { background:var(--primary-hover); border-color:var(--primary-hover); }
+        button:active { transform:translateY(1px); }
+        button:focus-visible { outline:none; box-shadow:0 0 0 3px var(--focus); }
+        button.btn-block { width:100%; }
+        button.btn-outline { background:#fff; color:var(--text); border-color:var(--border-strong); }
+        button.btn-outline:hover { background:var(--bg-soft); border-color:#c4c9d2; }
+        button.btn-danger-ghost { background:#fff; color:var(--red); border-color:var(--border-strong); }
+        button.btn-danger-ghost:hover { background:var(--red-bg); border-color:#fecaca; }
+        button.btn-success { background:var(--green); border-color:var(--green); }
+        button.btn-success:hover { background:#047857; border-color:#047857; }
+        button.btn-ghost { background:#fff; color:var(--text-2); border-color:var(--border); padding:5px 10px; font-size:12.5px; font-weight:500; }
+        button.btn-ghost:hover { background:var(--bg-soft); border-color:var(--border-strong); }
+        button.btn-sm { padding:6px 12px; font-size:12.5px; }
 
-        #statusMsg { font-size: 13.5px; font-weight: 500; margin-top: 14px; padding: 11px 14px; border-radius: 9px; display: none; }
-        #statusMsg.info { background: var(--blue-bg); color: #1d4ed8; display:block; }
-        #statusMsg.success { background: var(--green-bg); color: #15803d; display:block; }
-        #statusMsg.error { background: var(--red-bg); color: #b91c1c; display:block; }
+        /* ===== Upload ===== */
+        .grid-upload { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:0 0 16px; }
+        .box { border:1px dashed var(--border-strong); padding:16px; border-radius:10px; background:var(--bg-soft); transition:border-color .15s, background .15s; }
+        .box:hover { border-color:#b8bec9; }
+        .box.accent { background:var(--blue-bg); border-color:#bfdbfe; }
+        .box-head { display:flex; align-items:flex-start; gap:12px; margin-bottom:14px; }
+        .box-icon { width:34px; height:34px; border-radius:9px; background:#fff; border:1px solid var(--border); display:flex; align-items:center; justify-content:center; color:var(--text-2); flex-shrink:0; }
+        .box-head label { margin:0 0 2px; }
+        .box .input { margin-top:10px; margin-bottom:6px; }
+        .upload-actions { display:flex; gap:10px; flex-wrap:wrap; }
+        .upload-actions .btn-main { flex:1 1 260px; padding:11px 16px; }
 
-        details { margin-top: 18px; border: 1.5px solid var(--border); border-radius: 14px; padding: 0; overflow: hidden; }
-        details summary { cursor:pointer; font-weight:600; font-size: 14.5px; padding: 15px 18px; list-style: none; display:flex; align-items:center; justify-content:space-between; background: var(--bg-soft); user-select:none; }
+        #statusMsg { font-size:13px; font-weight:500; margin-top:14px; padding:11px 14px; border-radius:var(--radius-sm); border:1px solid transparent; display:none; }
+        #statusMsg.info { background:var(--blue-bg); color:#1d4ed8; border-color:#dbeafe; display:block; }
+        #statusMsg.success { background:var(--green-bg); color:#047857; border-color:#d1fae5; display:block; }
+        #statusMsg.error { background:var(--red-bg); color:#b91c1c; border-color:#fee2e2; display:block; }
+        .status-ok { color:var(--green); font-weight:600; }
+
+        /* ===== Collapsible cards ===== */
+        details { margin-top:12px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-sm); overflow:hidden; }
+        details summary { cursor:pointer; list-style:none; display:flex; align-items:center; gap:12px; padding:14px 18px; font-weight:600; font-size:14px; color:var(--text); user-select:none; transition:background .15s; }
+        details summary:hover { background:var(--bg-soft); }
         details summary::-webkit-details-marker { display:none; }
-        details summary::after { content:'▾'; font-size:12px; color: var(--muted); transition: transform .15s ease; }
-        details[open] summary::after { transform: rotate(180deg); }
-        details .details-body { padding: 18px; }
-        summary .summary-info { font-weight:400; font-size:12.5px; color:var(--muted); margin-left:10px; }
+        details summary::after { content:''; width:7px; height:7px; border-right:1.6px solid var(--subtle); border-bottom:1.6px solid var(--subtle); transform:translateY(-2px) rotate(45deg); transition:transform .2s ease; margin:0 4px 0 2px; flex-shrink:0; }
+        details[open] > summary::after { transform:translateY(2px) rotate(-135deg); }
+        details[open] > summary { border-bottom:1px solid var(--border); }
+        details .details-body { padding:18px; }
+        .sum-title { flex:1; display:flex; align-items:center; gap:11px; min-width:0; }
+        .sum-icon { width:28px; height:28px; border-radius:7px; display:flex; align-items:center; justify-content:center; background:var(--bg-soft); color:var(--text-2); border:1px solid var(--border); flex-shrink:0; }
+        .sum-icon .ic { width:15px; height:15px; }
+        .sum-icon.tone-amber { background:var(--amber-bg); color:var(--amber); border-color:#fde68a; }
+        .sum-icon.tone-red { background:var(--red-bg); color:var(--red); border-color:#fecaca; }
+        .sum-icon.tone-purple { background:var(--purple-bg); color:var(--purple); border-color:#ddd6fe; }
+        .sum-icon.tone-blue { background:var(--blue-bg); color:var(--blue); border-color:#bfdbfe; }
+        .sum-icon.tone-green { background:var(--green-bg); color:var(--green); border-color:#a7f3d0; }
+        summary .summary-info { font-weight:500; font-size:12.5px; color:var(--muted); text-align:right; }
 
-        .table-wrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-        table { width: 100%; border-collapse: collapse; font-size: 12px; }
-        th, td { border-bottom: 1px solid var(--border); padding: 9px 10px; text-align: left; white-space: nowrap; }
-        th { background-color: var(--bg-soft); color: var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.02em; }
+        /* ===== Tables ===== */
+        .table-wrapper { overflow:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--border); border-radius:10px; max-height:540px; }
+        table { width:100%; border-collapse:collapse; font-size:12.5px; }
+        th, td { border-bottom:1px solid var(--border); padding:10px 12px; text-align:left; white-space:nowrap; }
+        th { position:sticky; top:0; z-index:1; background:var(--bg-soft); color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+        td { color:var(--text-2); font-variant-numeric:tabular-nums; }
+        tbody tr { transition:background-color .1s; }
+        tbody tr:hover { background-color:#fafbfc; }
+        tbody tr:last-child td { border-bottom:none; }
 
         /* ===== Dashboard ===== */
-        #dashArea { display:none; margin-top: 24px; }
-        .dash-header { display:flex; align-items:center; justify-content:space-between; margin-bottom: 14px; flex-wrap: wrap; gap:10px; }
+        #dashArea { display:none; margin-top:20px; }
+        .toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-sm); }
+        .toolbar-filters { display:flex; gap:8px; flex-wrap:wrap; }
+        .period-bar { display:flex; align-items:center; gap:4px; background:var(--bg-soft); border:1px solid var(--border); border-radius:9px; padding:3px; }
+        .period-bar select { border:none; background:transparent; font-weight:500; font-size:13px; color:var(--text); padding:6px 8px; cursor:pointer; border-radius:6px; }
+        .period-bar select:focus { box-shadow:none; background:#fff; }
+        .period-bar button.nav-btn { width:28px; height:28px; padding:0; background:#fff; border:1px solid var(--border); color:var(--text-2); border-radius:6px; }
+        .period-bar button.nav-btn:hover { background:var(--bg-soft); border-color:var(--border-strong); color:var(--text); }
+        .period-bar .divider { width:1px; height:18px; background:var(--border); margin:0 2px; }
+        .period-label { font-size:13px; font-weight:600; color:var(--text); min-width:104px; text-align:center; font-variant-numeric:tabular-nums; }
 
-        .period-bar { display:flex; align-items:center; gap:8px; background: var(--bg-soft); border:1px solid var(--border); border-radius: 11px; padding: 6px 8px; }
-        .period-bar select { border:none; background:transparent; font-weight:600; font-size:13.5px; color:var(--navy-2); padding:6px 4px; cursor:pointer; }
-        .period-bar button.nav-btn { width:30px; height:30px; padding:0; display:flex; align-items:center; justify-content:center; background:#fff; border:1px solid var(--border); color:var(--navy-2); font-size:14px; border-radius:8px; flex-shrink:0; }
-        .period-bar button.nav-btn:hover { background:var(--border); }
-        .period-label { font-size:13.5px; font-weight:700; color:var(--navy-2); min-width:110px; text-align:center; }
-
-        .section-title { font-size: 14.5px; font-weight: 700; margin: 22px 0 12px; color: var(--navy-2); }
         .stat-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
-        #orderStats { grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); }
-        #financeStats { grid-template-columns: repeat(3,1fr); }
-        .stat-card { background:#fff; border-radius:13px; padding:16px 17px; border:1px solid var(--border); border-left:4px solid var(--blue); transition: transform .15s ease, box-shadow .15s ease; }
-        .stat-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(20,30,60,.08); }
-        .stat-card .lbl { font-size:11.5px; color:var(--muted); font-weight:600; margin-bottom:7px; }
-        .stat-card .val { font-size:19px; font-weight:800; letter-spacing:-.01em; }
-        .stat-card .sub { font-size:11px; color:var(--muted); margin-top:5px; }
-        .stat-card.green { border-left-color:var(--green); } .stat-card.green .val{ color:var(--green); }
-        .stat-card.red { border-left-color:var(--red); } .stat-card.red .val{ color:var(--red); }
-        .stat-card.amber { border-left-color:var(--amber); } .stat-card.amber .val{ color:var(--amber); }
-        .stat-card.navy { border-left-color:var(--navy-2); } .stat-card.navy .val{ color:var(--navy-2); }
-        .stat-card.blue { border-left-color:var(--blue); } .stat-card.blue .val{ color:var(--blue); }
-        .stat-card.purple { border-left-color:#7c3aed; } .stat-card.purple .val{ color:#7c3aed; }
+        #orderStats { grid-template-columns:repeat(4,1fr); }
+        #financeStats { grid-template-columns:repeat(3,1fr); }
+        .stat-card { --tone:var(--subtle); position:relative; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px 18px; box-shadow:var(--shadow-sm); transition:border-color .15s, box-shadow .15s; }
+        .stat-card:hover { border-color:var(--border-strong); box-shadow:var(--shadow); }
+        .stat-card .lbl { display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:500; color:var(--muted); margin-bottom:10px; }
+        .stat-card .lbl::before { content:''; width:8px; height:8px; border-radius:2px; background:var(--tone); flex-shrink:0; }
+        .stat-card .val { font-size:24px; font-weight:700; letter-spacing:-.02em; line-height:1.2; color:var(--text); font-variant-numeric:tabular-nums; }
+        #financeStats .stat-card .val { font-size:21px; }
+        .stat-card .sub { font-size:12px; color:var(--muted); margin-top:6px; line-height:1.45; }
+        .stat-card.green { --tone:var(--green); }
+        .stat-card.red { --tone:var(--red); }
+        .stat-card.amber { --tone:var(--amber); }
+        .stat-card.navy { --tone:var(--navy-2); }
+        .stat-card.blue { --tone:var(--blue); }
+        .stat-card.purple { --tone:var(--purple); }
+        .stat-card.emph .val { color:var(--tone); }
 
-        .two-col { display:grid; grid-template-columns:1.1fr .9fr; gap:14px; margin-top: 6px; }
-        .panel { background:#fff; border-radius:13px; padding:18px 20px; border:1px solid var(--border); }
-        .bar-row { margin-bottom:12px; }
+        .two-col { display:grid; grid-template-columns:1.1fr .9fr; gap:12px; margin-top:12px; }
+        .panel { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:18px 20px; box-shadow:var(--shadow-sm); }
+        .panel-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; flex-wrap:wrap; }
+        .panel-title { font-size:14px; font-weight:600; color:var(--text); margin:0 0 14px; }
+        .panel-head .panel-title { margin:0; }
+        .bar-row { margin-bottom:14px; }
         .bar-row:last-child { margin-bottom:0; }
-        .bar-row .top { display:flex; justify-content:space-between; font-size:12.5px; font-weight:600; margin-bottom:5px; }
-        .bar-track { background:var(--bg-soft); border-radius:6px; height:9px; overflow:hidden; }
-        .bar-fill { height:100%; border-radius:6px; transition: width .3s ease; }
+        .bar-row .top { display:flex; justify-content:space-between; font-size:13px; font-weight:500; color:var(--text-2); margin-bottom:6px; }
+        .bar-row .top span:last-child { color:var(--muted); font-variant-numeric:tabular-nums; }
+        .bar-track { background:#f1f3f6; border-radius:999px; height:8px; overflow:hidden; }
+        .bar-fill { height:100%; border-radius:999px; transition:width .3s ease; }
         table.dash-table { width:100%; border-collapse:collapse; font-size:13px; }
-        table.dash-table th, table.dash-table td { padding:9px 10px; text-align:left; border-bottom:1px solid var(--border); white-space:normal; background:none; color:inherit; }
-        table.dash-table th { color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; }
-        .plat-dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; }
-        .empty-note { color: var(--muted); font-size: 13px; padding: 10px 0; }
-        .reason-pill { font-size:11px; font-weight:700; padding:3px 9px; border-radius:999px; white-space:nowrap; }
-        .reason-pill.red { background:#fee2e2; color:var(--red); }
-        .reason-pill.amber { background:#fef3c7; color:var(--amber); }
-        .reason-pill.blue { background:#dbeafe; color:var(--blue); }
+        table.dash-table th, table.dash-table td { position:static; padding:10px 8px; text-align:left; border-bottom:1px solid var(--border); white-space:normal; background:none; }
+        table.dash-table th { color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+        table.dash-table td { color:var(--text); }
+        table.dash-table tbody tr:hover { background:none; }
+        .plat-dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:8px; }
+        .empty-note { color:var(--muted); font-size:13px; padding:12px 0; }
+        .reason-pill { font-size:11px; font-weight:600; padding:3px 9px; border-radius:999px; white-space:nowrap; }
+        .reason-pill.red { background:var(--red-bg); color:var(--red); }
+        .reason-pill.amber { background:var(--amber-bg); color:#b45309; }
+        .reason-pill.blue { background:var(--blue-bg); color:var(--blue); }
+        .reason-pill.purple { background:var(--purple-bg); color:var(--purple); }
 
         /* ===== Grafik Tren Penjualan ===== */
-        .chart-select { border:1.5px solid var(--border); border-radius:9px; padding:8px 12px; font-size:13px; font-weight:600; color:var(--navy-2); background:#fff; cursor:pointer; }
+        .chart-select { border:1px solid var(--border-strong); border-radius:var(--radius-sm); padding:7px 10px; font-size:13px; font-weight:500; color:var(--text); background:#fff; cursor:pointer; }
         #salesChartContainer svg text { font-family:'Inter',sans-serif; }
-        #salesChartContainer { margin-top: 4px; }
+        #salesChartContainer { margin-top:4px; }
 
-        /* ===== Responsive ===== */
-        @media (max-width: 780px) {
-            body { padding: 14px 8px; }
-            .container { padding: 22px 18px 28px; border-radius: 16px; }
-            .page-header h1 { font-size: 19px; }
-            .page-header .badge { width:38px; height:38px; font-size:17px; border-radius:10px; }
-            .grid-upload { grid-template-columns: 1fr; }
-            .two-col { grid-template-columns: 1fr; }
-            #orderStats, #financeStats, .stat-grid { grid-template-columns: repeat(2,1fr); }
-            .stat-card .val { font-size:17px; }
-            .period-label { min-width:96px; font-size:12.5px; }
-            .dash-header { gap:12px; }
-        }
-        @media (max-width: 460px) {
-            #orderStats, #financeStats, .stat-grid { grid-template-columns: 1fr 1fr; }
-            .page-header { gap:10px; }
-            th, td { font-size:11px; padding:7px 8px; }
-        }
+        .page-footer { margin-top:36px; padding-top:16px; border-top:1px solid var(--border); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--muted); }
+        .page-footer a { color:var(--text-2); text-decoration:none; font-weight:500; }
+        .page-footer a:hover { color:var(--text); }
 
         /* ===== Login Gate & Cloud Sync ===== */
-        #loginGate { position:fixed; inset:0; background:#eef0f6; display:flex; align-items:center; justify-content:center; z-index:9999; padding:20px; }
+        #loginGate { position:fixed; inset:0; background:var(--bg); display:flex; align-items:center; justify-content:center; z-index:9999; padding:20px; }
         #loginGate.hidden { display:none; }
-        .login-box { background:#fff; border-radius:18px; padding:32px; max-width:360px; width:100%; box-shadow:0 12px 32px rgba(20,30,60,.12); text-align:center; }
-        .login-box .badge { width:48px; height:48px; border-radius:12px; background:linear-gradient(135deg, var(--navy-2), #33437a); display:flex; align-items:center; justify-content:center; font-size:22px; margin:0 auto 14px; }
-        .login-box h2 { font-size:18px; margin:0 0 6px; }
-        .login-box p { font-size:12.5px; color:var(--muted); margin:0 0 18px; }
-        .login-box input { width:100%; padding:11px 14px; border:1.5px solid var(--border); border-radius:9px; font-family:'Inter',sans-serif; font-size:14px; margin-bottom:10px; box-sizing:border-box; }
-        .login-box .setup-url { font-size:11px; color:var(--muted); margin-top:14px; text-align:left; background:var(--bg-soft); padding:10px 12px; border-radius:8px; }
-        #loginError { color:var(--red); font-size:12.5px; margin-top:8px; display:none; }
+        .login-box { background:#fff; border:1px solid var(--border); border-radius:16px; padding:32px 28px 26px; max-width:380px; width:100%; box-shadow:0 12px 32px rgba(15,23,42,.08); }
+        .login-box .badge { width:40px; height:40px; border-radius:10px; background:var(--navy-2); color:#fff; display:flex; align-items:center; justify-content:center; margin:0 0 18px; }
+        .login-box .badge .ic { width:19px; height:19px; }
+        .login-box h2 { font-size:18px; font-weight:700; letter-spacing:-.01em; margin:0 0 4px; }
+        .login-box p { font-size:13px; color:var(--muted); margin:0 0 20px; }
+        .login-box input { margin-bottom:10px; }
+        .login-box .setup-url { font-size:11.5px; color:var(--muted); margin-top:18px; background:var(--bg-soft); border:1px solid var(--border); padding:10px 12px; border-radius:var(--radius-sm); line-height:1.55; }
+        .login-box .setup-url code { font-size:11px; color:var(--text-2); word-break:break-all; }
+        #loginError { color:var(--red); font-size:12.5px; margin-top:10px; display:none; }
 
-        .sync-badge { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:600; padding:5px 10px; border-radius:20px; white-space:nowrap; }
-        .sync-badge.ok { background:var(--green-bg); color:#15803d; }
-        .sync-badge.syncing { background:var(--blue-bg); color:#1d4ed8; }
-        .sync-badge.error { background:var(--red-bg); color:#b91c1c; }
+        .sync-badge { display:inline-flex; align-items:center; gap:7px; font-size:12px; font-weight:500; padding:5px 11px 5px 10px; border-radius:999px; border:1px solid var(--border); background:#fff; color:var(--text-2); white-space:nowrap; }
+        .sync-badge::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--subtle); flex-shrink:0; }
+        .sync-badge.ok::before { background:var(--green); box-shadow:0 0 0 3px rgba(5,150,105,.15); }
+        .sync-badge.syncing { color:#1d4ed8; }
+        .sync-badge.syncing::before { background:var(--blue); animation:syncPulse 1s ease-in-out infinite; }
+        .sync-badge.error { color:#b91c1c; background:var(--red-bg); border-color:#fecaca; }
+        .sync-badge.error::before { background:var(--red); }
+        @keyframes syncPulse { 0%,100% { opacity:1; } 50% { opacity:.3; } }
+
+        /* ===== Responsive ===== */
+        @media (max-width: 960px) {
+            #orderStats { grid-template-columns:repeat(3,1fr); }
+            #financeStats { grid-template-columns:repeat(2,1fr); }
+            .two-col { grid-template-columns:1fr; }
+        }
+        @media (max-width: 680px) {
+            .topbar-inner { padding:10px 14px; }
+            .brand-sub, .hide-sm { display:none; }
+            .btn-link { padding:7px 9px; }
+            .container { padding:18px 14px 36px; }
+            .page-intro h1 { font-size:19px; }
+            .grid-upload, .form-grid { grid-template-columns:1fr; }
+            #orderStats, #financeStats, .stat-grid { grid-template-columns:repeat(2,1fr); }
+            .stat-card { padding:14px; }
+            .stat-card .val { font-size:20px; }
+            #financeStats .stat-card .val { font-size:18px; }
+            .toolbar { flex-direction:column; align-items:stretch; }
+            .toolbar > button { width:100%; }
+            .period-label { min-width:92px; font-size:12.5px; }
+            details summary { padding:13px 14px; flex-wrap:wrap; row-gap:4px; }
+            details .details-body { padding:14px; }
+            summary .summary-info { order:3; width:100%; text-align:left; padding-left:39px; font-size:12px; }
+        }
+        @media (max-width: 420px) {
+            th, td { font-size:11.5px; padding:8px 10px; }
+        }
     </style>
 </head>
 <body>
-
 <div id="loginGate">
     <div class="login-box">
-        <div class="badge">🔒</div>
+        <div class="badge"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
         <h2>Masuk ke Dashboard</h2>
         <p>Data tersimpan di cloud — masukkan password untuk mengakses.</p>
         <input type="password" id="loginPasswordInput" placeholder="Password" onkeydown="if(event.key==='Enter') doLogin()">
@@ -169,43 +276,76 @@
     </div>
 </div>
 
-<div class="container">
-    <div class="page-header">
-        <div class="badge">📊</div>
-        <div style="flex:1;">
-            <h1>Dashboard Penjualan & Analitik Toko</h1>
-            <p>Upload file pesanan & pencairan Shopee + TikTok. Data tersimpan di cloud — bisa diakses dari device manapun.</p>
+<header class="topbar">
+    <div class="topbar-inner">
+        <div class="brand">
+            <div class="brand-mark"><svg class="ic" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 17v-4M13 17V8M18 17v-6"/></svg></div>
+            <div style="min-width:0;">
+                <div class="brand-name">Dashop</div>
+                <div class="brand-sub">Dashboard Penjualan &amp; Analitik Toko</div>
+            </div>
         </div>
-        <div><span class="sync-badge ok" id="syncBadge">☁️ Tersinkron</span></div>
+        <div class="topbar-actions">
+            <a class="btn-link" href="modal-kalkulator.html" title="Kalkulator Modal Harian (Scan Resi)">
+                <svg class="ic" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><path d="M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14v4M8 18h.01M12 18h.01"/></svg>
+                <span class="hide-sm">Kalkulator Modal</span>
+            </a>
+            <span class="sync-badge ok" id="syncBadge">Tersinkron</span>
+        </div>
+    </div>
+</header>
+
+<main class="container">
+    <div class="page-intro">
+        <h1>Ringkasan Penjualan</h1>
+        <p>Upload file pesanan &amp; pencairan Shopee + TikTok. Data tersimpan di cloud — bisa diakses dari device manapun.</p>
     </div>
 
     <details id="uploadDetails" open>
-        <summary>📁 Upload Data <span class="summary-info" id="uploadSummaryInfo"></span></summary>
+        <summary>
+            <span class="sum-title"><span class="sum-icon"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>Upload Data</span>
+            <span class="summary-info" id="uploadSummaryInfo"></span>
+        </summary>
         <div class="details-body">
             <div class="grid-upload">
                 <div class="box">
-                    <label>📁 File Pesanan (Order)</label>
+                    <div class="box-head">
+                        <div class="box-icon"><svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+                        <div>
+                            <label for="fPesanan">File Pesanan (Order)</label>
+                            <span class="note">Upload file pesanan Shopee &amp; TikTok</span>
+                        </div>
+                    </div>
                     <input type="file" id="fPesanan" accept=".xlsx, .xls, .csv" multiple>
-                    <span class="note">Upload file pesanan Shopee & TikTok</span>
-                    <input type="text" id="namaTokoInput" placeholder="Nama toko (opsional, misal: Toko A)" style="width:100%; margin-top:8px; padding:9px 10px; border:1.5px solid var(--border); border-radius:8px; font-family:'Inter',sans-serif; font-size:13px;">
+                    <input type="text" id="namaTokoInput" class="input" placeholder="Nama toko (opsional, misal: Toko A)">
                     <span class="note">Kalau kamu jual di lebih dari 1 toko, kasih label di sini biar bisa difilter per-toko nanti. Kosongkan kalau cuma punya 1 toko.</span>
                 </div>
                 <div class="box">
-                    <label>💰 File Pencairan (Saldo/Income)</label>
+                    <div class="box-head">
+                        <div class="box-icon"><svg class="ic" viewBox="0 0 24 24"><path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg></div>
+                        <div>
+                            <label for="fSaldo">File Pencairan (Saldo/Income)</label>
+                            <span class="note">Upload file pencairan Shopee &amp; TikTok (biaya iklan otomatis kebaca dari sini juga)</span>
+                        </div>
+                    </div>
                     <input type="file" id="fSaldo" accept=".xlsx, .xls, .csv" multiple>
-                    <span class="note">Upload file pencairan Shopee & TikTok (biaya iklan otomatis kebaca dari sini juga)</span>
                 </div>
             </div>
 
-            <button class="btn-block" onclick="prosesData()">Proses & Gabungkan ke Dashboard</button>
-            <button class="btn-outline btn-block" onclick="resetAllData()" style="margin-top:8px; font-size:12.5px; padding:8px;">🗑️ Hapus Semua Data Tersimpan</button>
+            <div class="upload-actions">
+                <button class="btn-main" onclick="prosesData()">Proses &amp; Gabungkan ke Dashboard</button>
+                <button class="btn-danger-ghost" onclick="resetAllData()">
+                    <svg class="ic" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                    Hapus Semua Data Tersimpan
+                </button>
+            </div>
             <div id="statusMsg"></div>
         </div>
     </details>
 
     <div id="dashArea">
-        <div class="dash-header">
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <div class="toolbar">
+            <div class="toolbar-filters">
                 <div class="period-bar">
                     <select id="periodGranularity" onchange="onGranularityChange()">
                         <option value="day">Harian</option>
@@ -214,35 +354,40 @@
                         <option value="quarter">Kuartal</option>
                         <option value="year">Tahunan</option>
                     </select>
-                    <button type="button" class="nav-btn" onclick="shiftPeriod(-1)">‹</button>
+                    <span class="divider"></span>
+                    <button type="button" class="nav-btn" onclick="shiftPeriod(-1)" aria-label="Periode sebelumnya"><svg class="ic" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
                     <div class="period-label" id="periodLabel">-</div>
-                    <button type="button" class="nav-btn" onclick="shiftPeriod(1)">›</button>
+                    <button type="button" class="nav-btn" onclick="shiftPeriod(1)" aria-label="Periode berikutnya"><svg class="ic" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
                 </div>
                 <div class="period-bar">
                     <select id="platformFilterSelect" onchange="onPlatformFilterChange()">
-                        <option value="all" selected>🌐 Semua Platform</option>
-                        <option value="Shopee">🟠 Shopee</option>
-                        <option value="Tiktok">⚫ TikTok</option>
+                        <option value="all" selected>Semua Platform</option>
+                        <option value="Shopee">Shopee</option>
+                        <option value="Tiktok">TikTok</option>
                     </select>
                 </div>
                 <div class="period-bar">
                     <select id="tokoFilterSelect" onchange="onTokoFilterChange()">
-                        <option value="all" selected>🏬 Semua Toko</option>
+                        <option value="all" selected>Semua Toko</option>
                     </select>
                 </div>
             </div>
-            <button class="btn-success" onclick="downloadExcel()">⬇️ Download Rekap</button>
+            <button class="btn-success" onclick="downloadExcel()">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Download Rekap
+            </button>
         </div>
 
-        <div class="section-title" style="margin-top:6px;">Ringkasan Pesanan</div>
+        <div class="section-title">Ringkasan Pesanan</div>
         <div class="stat-grid" id="orderStats"></div>
 
         <div class="section-title">Ringkasan Keuangan</div>
         <div class="stat-grid" id="financeStats"></div>
 
-        <div class="panel" style="margin-top:14px;">
-            <div class="dash-header" style="margin-bottom:6px;">
-                <div class="section-title" style="margin:0;">Tren Penjualan</div>
+        <div class="section-title">Analitik</div>
+        <div class="panel">
+            <div class="panel-head">
+                <div class="panel-title">Tren Penjualan</div>
                 <select class="chart-select" id="chartMetricSelect" onchange="onChartMetricChange()">
                     <option value="omset">Pencairan</option>
                     <option value="gmv">Omzet / GMV</option>
@@ -255,22 +400,30 @@
 
         <div class="two-col">
             <div class="panel">
-                <div class="section-title" style="margin-top:0;">Breakdown Status Pesanan</div>
+                <div class="panel-title">Breakdown Status Pesanan</div>
                 <div id="statusBars"></div>
             </div>
             <div class="panel">
-                <div class="section-title" style="margin-top:0;">Per Platform</div>
+                <div class="panel-title">Per Platform</div>
                 <table class="dash-table" id="platformTable"></table>
             </div>
         </div>
     </div>
 
+    <div class="group-label">Perlu Ditindaklanjuti</div>
+
     <details id="noSkuDetails">
-        <summary>⚠️ Pesanan Tanpa SKU <span class="summary-info" id="noSkuSummaryInfo"></span></summary>
+        <summary>
+            <span class="sum-title"><span class="sum-icon tone-amber"><svg class="ic" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>Pesanan Tanpa SKU</span>
+            <span class="summary-info" id="noSkuSummaryInfo"></span>
+        </summary>
         <div class="details-body">
-            <p class="note" style="margin-bottom:12px;">Item di bawah ini belum punya SKU di file pesanan aslinya, jadi HPP-nya tidak bisa dihitung otomatis (Laba Bersih order terkait juga jadi "belum diketahui"). Order-nya tetap tercatat normal — cuma modalnya belum kehitung.</p>
+            <p class="note" style="margin:0 0 14px;">Item di bawah ini belum punya SKU di file pesanan aslinya, jadi HPP-nya tidak bisa dihitung otomatis (Laba Bersih order terkait juga jadi "belum diketahui"). Order-nya tetap tercatat normal — cuma modalnya belum kehitung.</p>
             <div style="display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap;">
-                <button type="button" class="btn-outline" onclick="downloadNoSkuList()">📥 Download Daftar (untuk diisi SKU)</button>
+                <button type="button" class="btn-outline" onclick="downloadNoSkuList()">
+                    <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    Download Daftar (untuk diisi SKU)
+                </button>
             </div>
             <div class="table-wrapper">
                 <table id="noSkuTable">
@@ -279,19 +432,22 @@
                 </table>
             </div>
             <div class="box" style="margin-top:16px;">
-                <label style="font-size:13.5px;">Upload kembali file yang sudah diisi kolom SKU-nya</label>
-                <span class="note" style="margin-bottom:8px;">Buka file yang barusan didownload, isi kolom "SKU" untuk baris yang relevan (baris yang dibiarkan kosong akan diabaikan), lalu upload lagi di sini. Sistem akan mencocokkan berdasarkan No. Pesanan + Nama Produk.</span>
+                <label for="fSkuOverride">Upload kembali file yang sudah diisi kolom SKU-nya</label>
+                <span class="note" style="margin-bottom:10px;">Buka file yang barusan didownload, isi kolom "SKU" untuk baris yang relevan (baris yang dibiarkan kosong akan diabaikan), lalu upload lagi di sini. Sistem akan mencocokkan berdasarkan No. Pesanan + Nama Produk.</span>
                 <input type="file" id="fSkuOverride" accept=".xlsx, .xls, .csv">
-                <button type="button" onclick="prosesSkuOverride()" style="margin-top:8px;">💾 Simpan SKU yang Diisi</button>
+                <button type="button" onclick="prosesSkuOverride()" style="margin-top:8px;">Simpan SKU yang Diisi</button>
             </div>
         </div>
     </details>
 
     <details id="returDetails">
-        <summary>📦 Pesanan Retur &amp; Gagal Kirim <span class="summary-info" id="returSummaryInfo"></span></summary>
+        <summary>
+            <span class="sum-title"><span class="sum-icon tone-amber"><svg class="ic" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg></span>Pesanan Retur &amp; Gagal Kirim</span>
+            <span class="summary-info" id="returSummaryInfo"></span>
+        </summary>
         <div class="details-body">
-            <p class="note" style="margin-bottom:12px;">Daftar pesanan berstatus Retur/Pengembalian &amp; gagal kirim, diurutkan dari yang terbaru. Meski gagal terkirim, modal (HPP) sudah terlanjur keluar — centang cuma kalau paketnya <b>benar-benar sudah kamu terima fisik di gudang</b>, jangan cuma percaya status "retur selesai" dari sistem kurir (kadang statusnya sudah selesai tapi barangnya nggak pernah sampai). Yang belum dicentang = modal masih "berisiko" dan perlu ditelusuri manual ke kurir/ekspedisi.</p>
-            <input type="text" id="returSearchInput" placeholder="🔍 Cari No. Pesanan atau No. Resi..." oninput="renderReturList()" style="width:100%; padding:10px 12px; border:1.5px solid var(--border); border-radius:9px; font-family:'Inter',sans-serif; font-size:13.5px; margin-bottom:14px;">
+            <p class="note" style="margin:0 0 14px;">Daftar pesanan berstatus Retur/Pengembalian &amp; gagal kirim, diurutkan dari yang terbaru. Meski gagal terkirim, modal (HPP) sudah terlanjur keluar — centang cuma kalau paketnya <b>benar-benar sudah kamu terima fisik di gudang</b>, jangan cuma percaya status "retur selesai" dari sistem kurir (kadang statusnya sudah selesai tapi barangnya nggak pernah sampai). Yang belum dicentang = modal masih "berisiko" dan perlu ditelusuri manual ke kurir/ekspedisi.</p>
+            <input type="text" id="returSearchInput" class="input" placeholder="Cari No. Pesanan, No. Resi, atau alasan..." oninput="renderReturList()" style="margin-bottom:14px;">
             <div class="table-wrapper">
                 <table id="returTable">
                     <thead><tr><th>No. Pesanan</th><th>No. Resi</th><th>Tanggal</th><th>Platform</th><th>Jenis &amp; Alasan</th><th>Modal (HPP)</th><th>Sampai Gudang</th></tr></thead>
@@ -302,9 +458,12 @@
     </details>
 
     <details id="hilangDetails">
-        <summary>🚨 Paket Hilang (Klaim Shopee) <span class="summary-info" id="hilangSummaryInfo"></span></summary>
+        <summary>
+            <span class="sum-title"><span class="sum-icon tone-purple"><svg class="ic" viewBox="0 0 24 24"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></span>Paket Hilang (Klaim Shopee)</span>
+            <span class="summary-info" id="hilangSummaryInfo"></span>
+        </summary>
         <div class="details-body">
-            <p class="note" style="margin-bottom:12px;">Daftar pesanan dengan status paket hilang. Berbeda dari retur, barang tidak kembali ke gudang sehingga <b>HPP tetap dihitung keluar</b> dan ditutup oleh dana penggantian dari Shopee (sesuai nilai omzet). Jika penggantian sudah masuk di file pencairan dengan No. Pesanan yang sama, statusnya otomatis terverifikasi cair; jika penggantiannya masuk sebagai saldo kompensasi terpisah, centang manual setelah dana diterima.</p>
+            <p class="note" style="margin:0 0 14px;">Daftar pesanan dengan status paket hilang. Berbeda dari retur, barang tidak kembali ke gudang sehingga <b>HPP tetap dihitung keluar</b> dan ditutup oleh dana penggantian dari Shopee (sesuai nilai omzet). Jika penggantian sudah masuk di file pencairan dengan No. Pesanan yang sama, statusnya otomatis terverifikasi cair; jika penggantiannya masuk sebagai saldo kompensasi terpisah, centang manual setelah dana diterima.</p>
             <div class="table-wrapper">
                 <table id="hilangTable">
                     <thead><tr><th>No. Pesanan</th><th>No. Resi</th><th>Tanggal</th><th>Platform</th><th>Modal (HPP)</th><th>Penggantian (Omset)</th><th>Sudah Diganti</th></tr></thead>
@@ -315,9 +474,12 @@
     </details>
 
     <details id="anomaliStatusDetails">
-        <summary>🔍 Pesanan Tanpa Status / Anomali <span class="summary-info" id="anomaliStatusSummaryInfo"></span></summary>
+        <summary>
+            <span class="sum-title"><span class="sum-icon"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>Pesanan Tanpa Status / Anomali</span>
+            <span class="summary-info" id="anomaliStatusSummaryInfo"></span>
+        </summary>
         <div class="details-body">
-            <p class="note" style="margin-bottom:12px;">Pesanan di bawah ini tidak masuk kategori status manapun (bukan Selesai, Dibatalkan, Diproses, atau Retur) — kemungkinan data status-nya kosong/rusak dari file aslinya. Perlu ditelusuri manual ke Shopee/TikTok Seller Center.</p>
+            <p class="note" style="margin:0 0 14px;">Pesanan di bawah ini tidak masuk kategori status manapun (bukan Selesai, Dibatalkan, Diproses, atau Retur) — kemungkinan data status-nya kosong/rusak dari file aslinya. Perlu ditelusuri manual ke Shopee/TikTok Seller Center.</p>
             <div class="table-wrapper">
                 <table id="anomaliStatusTable">
                     <thead><tr><th>No. Pesanan</th><th>Platform</th><th>Tanggal</th><th>Omset</th></tr></thead>
@@ -328,9 +490,12 @@
     </details>
 
     <details id="anomaliTransDetails">
-        <summary>🔍 Transaksi Pencairan Tidak Terklasifikasi <span class="summary-info" id="anomaliTransSummaryInfo"></span></summary>
+        <summary>
+            <span class="sum-title"><span class="sum-icon"><svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/></svg></span>Transaksi Pencairan Tidak Terklasifikasi</span>
+            <span class="summary-info" id="anomaliTransSummaryInfo"></span>
+        </summary>
         <div class="details-body">
-            <p class="note" style="margin-bottom:12px;">Baris transaksi di file pencairan yang bukan pembayaran order dan bukan biaya iklan yang dikenali sistem — bisa jadi refund, penalti, atau biaya lain. Tidak masuk ke perhitungan manapun di dashboard; cek manual untuk memastikan tidak ada yang perlu dikoreksi.</p>
+            <p class="note" style="margin:0 0 14px;">Baris transaksi di file pencairan yang bukan pembayaran order dan bukan biaya iklan yang dikenali sistem — bisa jadi refund, penalti, atau biaya lain. Tidak masuk ke perhitungan manapun di dashboard; cek manual untuk memastikan tidak ada yang perlu dikoreksi.</p>
             <div class="table-wrapper">
                 <table id="anomaliTransTable">
                     <thead><tr><th>Tanggal</th><th>Deskripsi</th><th>Jumlah</th></tr></thead>
@@ -340,10 +505,17 @@
         </div>
     </details>
 
+    <div class="group-label">Data &amp; Pengaturan</div>
+
     <details>
-        <summary>📄 Lihat Detail Data Per SKU & Download Excel</summary>
+        <summary>
+            <span class="sum-title"><span class="sum-icon"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg></span>Detail Data Per SKU &amp; Download Excel</span>
+        </summary>
         <div class="details-body">
-            <button class="btn-success btn-block" id="btnDownload" onclick="downloadExcel()" style="margin-bottom:14px;">Download Rekap</button>
+            <button class="btn-success btn-block" id="btnDownload" onclick="downloadExcel()" style="margin-bottom:14px;">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Download Rekap
+            </button>
             <div class="table-wrapper">
                 <table id="previewTable">
                     <thead id="tableHead"></thead>
@@ -354,24 +526,27 @@
     </details>
 
     <details id="hppDetails">
-        <summary>🧮 Data HPP (Harga Pokok / Modal) <span class="summary-info" id="hppSummaryInfo"></span></summary>
+        <summary>
+            <span class="sum-title"><span class="sum-icon"><svg class="ic" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>Data HPP (Harga Pokok / Modal)</span>
+            <span class="summary-info" id="hppSummaryInfo"></span>
+        </summary>
         <div class="details-body">
-            <span class="note" style="margin-bottom:10px; display:block;">Upload file dengan kolom <b>SKU</b> dan <b>Harga Modal</b>, lalu kasih nama & tanggal mulai berlaku periode ini. Kalau harga modal berubah lagi nanti, tinggal upload periode baru — periode lama tetap tersimpan, jadi laba pesanan lama tidak ikut berubah.</span>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+            <span class="note" style="margin-bottom:14px;">Upload file dengan kolom <b>SKU</b> dan <b>Harga Modal</b>, lalu kasih nama &amp; tanggal mulai berlaku periode ini. Kalau harga modal berubah lagi nanti, tinggal upload periode baru — periode lama tetap tersimpan, jadi laba pesanan lama tidak ikut berubah.</span>
+            <div class="form-grid">
                 <div>
-                    <label style="font-size:12.5px; margin-bottom:4px;">Nama Periode</label>
-                    <input type="text" id="hppVersionLabel" placeholder="misal: Juli - seterusnya" style="width:100%; padding:9px 10px; border:1.5px solid var(--border); border-radius:8px; font-family:'Inter',sans-serif; font-size:13.5px;">
+                    <label for="hppVersionLabel">Nama Periode</label>
+                    <input type="text" id="hppVersionLabel" class="input" placeholder="misal: Juli - seterusnya">
                 </div>
                 <div>
-                    <label style="font-size:12.5px; margin-bottom:4px;">Berlaku Mulai</label>
-                    <input type="date" id="hppVersionDate" style="width:100%; padding:9px 10px; border:1.5px solid var(--border); border-radius:8px; font-family:'Inter',sans-serif; font-size:13.5px;">
+                    <label for="hppVersionDate">Berlaku Mulai</label>
+                    <input type="date" id="hppVersionDate" class="input">
                 </div>
             </div>
             <input type="file" id="fHPP" accept=".xlsx, .xls, .csv" multiple>
-            <div style="display:flex; gap:10px; margin-top:8px; flex-wrap:wrap;">
-                <button type="button" onclick="prosesHPP()">💾 Simpan Periode HPP</button>
-                <button type="button" class="btn-outline" onclick="downloadTemplateHPP()">📥 Download Template</button>
-                <button type="button" class="btn-outline" onclick="toggleHPPHistoryView()">👁️ Lihat Periode HPP</button>
+            <div style="display:flex; gap:10px; margin-top:10px; flex-wrap:wrap;">
+                <button type="button" onclick="prosesHPP()">Simpan Periode HPP</button>
+                <button type="button" class="btn-outline" onclick="downloadTemplateHPP()">Download Template</button>
+                <button type="button" class="btn-outline" onclick="toggleHPPHistoryView()">Lihat Periode HPP</button>
             </div>
             <div id="hppStatus" style="margin-top:12px; font-size:12.5px;"></div>
             <div id="hppHistoryView" style="display:none; margin-top:14px;">
@@ -385,10 +560,11 @@
         </div>
     </details>
 
-    <div style="text-align:center; margin-top:22px; padding-top:16px; border-top:1px solid var(--border);">
-        <a href="modal-kalkulator.html" style="color:var(--navy-2); font-weight:600; font-size:13.5px; text-decoration:none;">🧾 Buka Kalkulator Modal Harian (Scan Resi) →</a>
-    </div>
-</div>
+    <footer class="page-footer">
+        <span>Dashop · Data tersinkron ke cloud</span>
+        <a href="modal-kalkulator.html">Buka Kalkulator Modal Harian (Scan Resi) →</a>
+    </footer>
+</main>
 
 <script>
     let finalData = [];
@@ -651,7 +827,7 @@
         const tokoSet = new Set(allOrders.map(o => o.namaToko || '(Tanpa Label)'));
         const tokoList = [...tokoSet].sort();
         const currentValue = select.value;
-        select.innerHTML = `<option value="all">🏬 Semua Toko</option>` +
+        select.innerHTML = `<option value="all">Semua Toko</option>` +
             tokoList.map(t => `<option value="${t}">${t}</option>`).join('');
         // Pertahankan pilihan yang sedang aktif kalau masih valid, kalau nggak balik ke "Semua Toko"
         if (tokoList.includes(currentValue) || currentValue === 'all') {
@@ -705,8 +881,8 @@
                 <td>${tgl}</td>
                 <td>${count} SKU</td>
                 <td style="white-space:nowrap;">
-                    <button type="button" class="btn-ghost" onclick="editHPPVersion('${v.id}')">✏️ Edit</button>
-                    <button type="button" class="btn-ghost" style="color:var(--red);" onclick="deleteHPPVersion('${v.id}')">🗑️ Hapus</button>
+                    <button type="button" class="btn-ghost" onclick="editHPPVersion('${v.id}')">Edit</button>
+                    <button type="button" class="btn-ghost" style="color:var(--red);" onclick="deleteHPPVersion('${v.id}')">Hapus</button>
                 </td>
             </tr>`;
         }).join('');
@@ -842,8 +1018,8 @@
             hppVersions.forEach(v => Object.keys(v.prices).forEach(s => allSku.add(s)));
             const updatedAt = localStorage.getItem('hppCacheUpdatedAt');
             const tgl = updatedAt ? new Date(updatedAt).toLocaleString('id-ID') : '-';
-            el.innerHTML = `<span style="color:#28a745; font-weight:bold;">✅ ${hppVersions.length} periode tersimpan, ${allSku.size} SKU unik (update terakhir: ${tgl})</span> ` +
-                `<button type="button" onclick="hapusHPP()" style="width:auto; background:#dc3545; padding:6px 14px; margin-left:10px; font-size:13px;">🗑️ Hapus Semua</button>`;
+            el.innerHTML = `<span class="status-ok">${hppVersions.length} periode tersimpan, ${allSku.size} SKU unik (update terakhir: ${tgl})</span> ` +
+                `<button type="button" class="btn-danger-ghost btn-sm" onclick="hapusHPP()" style="margin-left:10px;">Hapus Semua</button>`;
             if (summaryEl) { summaryEl.innerText = `— ${hppVersions.length} periode, ${allSku.size} SKU`; summaryEl.style.color = "var(--muted)"; }
         }
     }
@@ -951,7 +1127,7 @@
         const el = document.getElementById('syncBadge');
         if (!el) return;
         el.className = 'sync-badge ' + state;
-        el.innerText = state === 'ok' ? '☁️ Tersinkron' : state === 'syncing' ? '🔄 Menyimpan...' : '⚠️ Gagal sync (cek koneksi)';
+        el.innerText = state === 'ok' ? 'Tersinkron' : state === 'syncing' ? 'Menyimpan…' : 'Gagal sync (cek koneksi)';
     }
 
     function showLoginGate() { document.getElementById('loginGate').classList.remove('hidden'); }
@@ -1708,7 +1884,7 @@
         const msg = document.getElementById('statusMsg');
         msg.className = statusClass;
         msg.innerText = statusText;
-        document.getElementById('btnDownload').style.display = "block";
+        document.getElementById('btnDownload').style.display = "flex";
         document.getElementById('uploadDetails').open = false;
         document.getElementById('uploadSummaryInfo').innerText = `— ${allOrders.length} pesanan tersimpan`;
     }
@@ -2172,12 +2348,12 @@
             { lbl: "Total HPP (Modal)", val: fmtRupiah(d.totalHPP), cls: "amber", sub: "" },
             { lbl: "Biaya Iklan", val: fmtRupiah(totalAdSpend), cls: "red", sub: `Shopee ${fmtRupiah(d.adSpend.shopee)} • TikTok ${fmtRupiah(d.adSpend.tiktok)} (${ratioAds}% dari pencairan)` },
             { lbl: "Pending Pencairan", val: fmtRupiah(d.pendingPencairanHPP), cls: "amber", sub: `${d.pendingPencairanCount} pesanan belum cair — sementara ditampilkan sebesar HPP-nya` },
-            { lbl: "Laba Bersih", val: fmtRupiah(labaBersihFinal), cls: labaBersihFinal >= 0 ? "green" : "red", sub: "Pencairan - HPP - Biaya Iklan" }
+            { lbl: "Laba Bersih", val: fmtRupiah(labaBersihFinal), cls: (labaBersihFinal >= 0 ? "green" : "red") + " emph", sub: "Pencairan - HPP - Biaya Iklan" }
         ];
         document.getElementById('financeStats').innerHTML = financeCards.map(c => `
             <div class="stat-card ${c.cls}">
                 <div class="lbl">${c.lbl}</div>
-                <div class="val" style="font-size:18px;">${c.val}</div>
+                <div class="val">${c.val}</div>
                 <div class="sub">${c.sub}</div>
             </div>`).join('');
 
@@ -2223,7 +2399,7 @@
         
         body.innerHTML = finalData.slice(0, 5).map(row => {
             return "<tr>" + KOLOM_ADV_DIQI.map(k => `<td>${row[k] === "" ? "" : row[k]}</td>`).join('') + "</tr>";
-        }).join('') + (finalData.length > 5 ? `<tr><td colspan="${KOLOM_ADV_DIQI.length}" style="text-align:center; background:#f9f9f9;">... dan ${finalData.length - 5} baris pesanan lainnya ...</td></tr>` : "");
+        }).join('') + (finalData.length > 5 ? `<tr><td colspan="${KOLOM_ADV_DIQI.length}" style="text-align:center; background:var(--bg-soft); color:var(--muted);">... dan ${finalData.length - 5} baris pesanan lainnya ...</td></tr>` : "");
     }
 
     function downloadExcel() {

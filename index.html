@@ -9,15 +9,13 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         /* ================================================================
-           Design system — Dashop
-           Catatan: nama variabel lama (--navy-2, --green-bg, dst) dipertahankan
-           karena dipakai juga oleh inline style yang dirender JavaScript.
+           Design system v2 — Dashop Sidebar & Analytics Workspace
            ================================================================ */
         :root {
             --navy:#0b1220; --navy-2:#0f172a;
             --text:#0f172a; --text-2:#334155; --muted:#64748b; --subtle:#94a3b8;
-            --bg:#f5f6f8; --surface:#ffffff; --bg-soft:#f8fafc;
-            --border:#e5e7eb; --border-strong:#d5d9e0;
+            --bg:#f4f6f9; --surface:#ffffff; --bg-soft:#f8fafc;
+            --border:#e5e7eb; --border-strong:#d1d5db;
             --primary:#0f172a; --primary-hover:#1e293b;
             --focus:rgba(79,70,229,.22); --focus-border:#6366f1;
             --green:#059669; --green-bg:#ecfdf5;
@@ -28,7 +26,8 @@
             --shopee:#ee4d2d; --tiktok2:#0891a8;
             --radius:12px; --radius-sm:8px;
             --shadow-sm:0 1px 2px rgba(15,23,42,.04);
-            --shadow:0 1px 2px rgba(15,23,42,.04), 0 6px 16px rgba(15,23,42,.05);
+            --shadow:0 1px 3px rgba(15,23,42,.05), 0 8px 20px rgba(15,23,42,.05);
+            --sidebar-w:248px;
         }
         * { box-sizing:border-box; }
         html { -webkit-text-size-adjust:100%; }
@@ -39,27 +38,61 @@
         }
         .ic { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
 
-        /* ===== Top bar ===== */
-        .topbar { position:sticky; top:0; z-index:50; background:rgba(255,255,255,.88); backdrop-filter:saturate(180%) blur(10px); -webkit-backdrop-filter:saturate(180%) blur(10px); border-bottom:1px solid var(--border); }
-        .topbar-inner { max-width:1240px; margin:0 auto; padding:12px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
-        .brand { display:flex; align-items:center; gap:12px; min-width:0; }
-        .brand-mark { width:34px; height:34px; border-radius:9px; background:var(--navy-2); color:#fff; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+        /* ===== App Shell (Left Sidebar + Main Workspace) ===== */
+        .app-shell { display:flex; min-height:100vh; }
+        .sidebar {
+            width:var(--sidebar-w); flex-shrink:0; background:var(--surface); border-right:1px solid var(--border);
+            position:sticky; top:0; height:100vh; display:flex; flex-direction:column; padding:18px 12px 16px; overflow-y:auto; z-index:60;
+        }
+        .brand { display:flex; align-items:center; gap:11px; padding:4px 8px 16px; border-bottom:1px solid var(--border); margin-bottom:14px; }
+        .brand-mark { width:34px; height:34px; border-radius:9px; background:linear-gradient(135deg, #0f172a, #1e293b); color:#fff; display:flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 2px 6px rgba(15,23,42,.18); }
         .brand-mark .ic { width:18px; height:18px; }
-        .brand-name { font-weight:700; font-size:15px; letter-spacing:-.01em; line-height:1.25; }
-        .brand-sub { font-size:12px; color:var(--muted); line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-        .topbar-actions { display:flex; align-items:center; gap:10px; flex-shrink:0; }
-        .btn-link { display:inline-flex; align-items:center; gap:7px; font-size:13px; font-weight:500; color:var(--text-2); text-decoration:none; padding:7px 12px; border-radius:8px; border:1px solid var(--border); background:#fff; transition:background .15s, border-color .15s, color .15s; }
-        .btn-link:hover { background:var(--bg-soft); border-color:var(--border-strong); color:var(--text); }
+        .brand-name { font-weight:700; font-size:15px; letter-spacing:-.015em; line-height:1.2; color:var(--text); }
+        .brand-sub { font-size:11.5px; color:var(--muted); line-height:1.25; }
 
-        /* ===== Layout ===== */
-        .container { max-width:1240px; margin:0 auto; padding:28px 24px 48px; }
-        .page-intro { margin-bottom:20px; }
-        .page-intro h1 { font-size:22px; font-weight:700; letter-spacing:-.02em; margin:0 0 4px; }
-        .page-intro p { margin:0; color:var(--muted); font-size:13.5px; }
+        .nav-group { margin-bottom:16px; }
+        .nav-group-label { font-size:10.5px; font-weight:700; color:var(--subtle); text-transform:uppercase; letter-spacing:.07em; padding:0 10px 6px; }
+        .nav-item {
+            width:100%; display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:9px;
+            background:transparent; border:none; color:var(--text-2); font:inherit; font-size:13.5px; font-weight:500;
+            cursor:pointer; text-align:left; justify-content:flex-start; transition:background .15s, color .15s; margin-bottom:2px;
+        }
+        .nav-item:hover { background:var(--bg-soft); color:var(--text); border-color:transparent; }
+        .nav-item:active { transform:none; }
+        .nav-item.active { background:#0f172a; color:#fff; font-weight:600; box-shadow:0 2px 6px rgba(15,23,42,.14); }
+        .nav-item.active .ic { color:#fff; }
+        .nav-item .nav-lbl { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .nav-badge {
+            font-size:11px; font-weight:700; padding:2px 7px; border-radius:999px; line-height:1.3;
+            background:var(--bg-soft); color:var(--muted); border:1px solid var(--border); font-variant-numeric:tabular-nums;
+        }
+        .nav-badge.warn { background:var(--amber-bg); color:#b45309; border-color:#fde68a; }
+        .nav-badge.danger { background:var(--red-bg); color:var(--red); border-color:#fecaca; }
+        .nav-badge.purple { background:var(--purple-bg); color:var(--purple); border-color:#ddd6fe; }
+        .nav-item.active .nav-badge { background:rgba(255,255,255,.16); color:#fff; border-color:transparent; }
 
-        .section-title, .group-label { display:flex; align-items:center; gap:12px; font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin:28px 0 10px; }
-        .group-label { margin:36px 0 0; }
-        .group-label::after { content:''; flex:1; height:1px; background:var(--border); }
+        .sidebar-footer { margin-top:auto; padding-top:14px; border-top:1px solid var(--border); display:flex; flex-direction:column; gap:8px; }
+        .nav-ext-link {
+            display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:9px; text-decoration:none;
+            color:var(--text-2); font-size:13px; font-weight:500; border:1px solid var(--border); background:var(--bg-soft);
+            transition:background .15s, border-color .15s, color .15s;
+        }
+        .nav-ext-link:hover { background:#fff; border-color:var(--border-strong); color:var(--text); }
+
+        .main-wrap { flex:1; min-width:0; display:flex; flex-direction:column; }
+        .mobile-topbar { display:none; }
+        .container { width:100%; max-width:1240px; margin:0 auto; padding:26px 28px 48px; }
+
+        /* ===== View Switching ===== */
+        .view-pane { display:none; }
+        .view-pane.active { display:block; }
+
+        .view-head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:18px; flex-wrap:wrap; }
+        .view-head h1 { font-size:21px; font-weight:700; letter-spacing:-.02em; margin:0 0 3px; color:var(--text); }
+        .view-head p { margin:0; color:var(--muted); font-size:13px; }
+        .view-meta-pill { font-size:12px; font-weight:500; color:var(--muted); background:#fff; border:1px solid var(--border); padding:5px 11px; border-radius:999px; }
+
+        .section-title { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:11.5px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin:24px 0 10px; }
 
         /* ===== Form controls ===== */
         label { display:block; font-weight:600; font-size:13px; margin-bottom:6px; color:var(--text); }
@@ -98,11 +131,10 @@
         button.btn-ghost:hover { background:var(--bg-soft); border-color:var(--border-strong); }
         button.btn-sm { padding:6px 12px; font-size:12.5px; }
 
-        /* ===== Upload ===== */
+        /* ===== Upload & Empty State ===== */
         .grid-upload { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:0 0 16px; }
         .box { border:1px dashed var(--border-strong); padding:16px; border-radius:10px; background:var(--bg-soft); transition:border-color .15s, background .15s; }
         .box:hover { border-color:#b8bec9; }
-        .box.accent { background:var(--blue-bg); border-color:#bfdbfe; }
         .box-head { display:flex; align-items:flex-start; gap:12px; margin-bottom:14px; }
         .box-icon { width:34px; height:34px; border-radius:9px; background:#fff; border:1px solid var(--border); display:flex; align-items:center; justify-content:center; color:var(--text-2); flex-shrink:0; }
         .box-head label { margin:0 0 2px; }
@@ -110,33 +142,22 @@
         .upload-actions { display:flex; gap:10px; flex-wrap:wrap; }
         .upload-actions .btn-main { flex:1 1 260px; padding:11px 16px; }
 
+        .empty-home {
+            background:var(--surface); border:1px dashed var(--border-strong); border-radius:16px;
+            padding:48px 24px; text-align:center; margin-top:12px;
+        }
+        .empty-home-icon { width:48px; height:48px; border-radius:12px; background:var(--bg-soft); border:1px solid var(--border); display:inline-flex; align-items:center; justify-content:center; color:var(--text-2); margin-bottom:14px; }
+        .empty-home h3 { margin:0 0 6px; font-size:16px; font-weight:700; }
+        .empty-home p { margin:0 auto 18px; max-width:420px; color:var(--muted); font-size:13px; }
+
         #statusMsg { font-size:13px; font-weight:500; margin-top:14px; padding:11px 14px; border-radius:var(--radius-sm); border:1px solid transparent; display:none; }
         #statusMsg.info { background:var(--blue-bg); color:#1d4ed8; border-color:#dbeafe; display:block; }
         #statusMsg.success { background:var(--green-bg); color:#047857; border-color:#d1fae5; display:block; }
         #statusMsg.error { background:var(--red-bg); color:#b91c1c; border-color:#fee2e2; display:block; }
         .status-ok { color:var(--green); font-weight:600; }
 
-        /* ===== Collapsible cards ===== */
-        details { margin-top:12px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-sm); overflow:hidden; }
-        details summary { cursor:pointer; list-style:none; display:flex; align-items:center; gap:12px; padding:14px 18px; font-weight:600; font-size:14px; color:var(--text); user-select:none; transition:background .15s; }
-        details summary:hover { background:var(--bg-soft); }
-        details summary::-webkit-details-marker { display:none; }
-        details summary::after { content:''; width:7px; height:7px; border-right:1.6px solid var(--subtle); border-bottom:1.6px solid var(--subtle); transform:translateY(-2px) rotate(45deg); transition:transform .2s ease; margin:0 4px 0 2px; flex-shrink:0; }
-        details[open] > summary::after { transform:translateY(2px) rotate(-135deg); }
-        details[open] > summary { border-bottom:1px solid var(--border); }
-        details .details-body { padding:18px; }
-        .sum-title { flex:1; display:flex; align-items:center; gap:11px; min-width:0; }
-        .sum-icon { width:28px; height:28px; border-radius:7px; display:flex; align-items:center; justify-content:center; background:var(--bg-soft); color:var(--text-2); border:1px solid var(--border); flex-shrink:0; }
-        .sum-icon .ic { width:15px; height:15px; }
-        .sum-icon.tone-amber { background:var(--amber-bg); color:var(--amber); border-color:#fde68a; }
-        .sum-icon.tone-red { background:var(--red-bg); color:var(--red); border-color:#fecaca; }
-        .sum-icon.tone-purple { background:var(--purple-bg); color:var(--purple); border-color:#ddd6fe; }
-        .sum-icon.tone-blue { background:var(--blue-bg); color:var(--blue); border-color:#bfdbfe; }
-        .sum-icon.tone-green { background:var(--green-bg); color:var(--green); border-color:#a7f3d0; }
-        summary .summary-info { font-weight:500; font-size:12.5px; color:var(--muted); text-align:right; }
-
         /* ===== Tables ===== */
-        .table-wrapper { overflow:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--border); border-radius:10px; max-height:540px; }
+        .table-wrapper { overflow:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--border); border-radius:10px; max-height:560px; background:#fff; }
         table { width:100%; border-collapse:collapse; font-size:12.5px; }
         th, td { border-bottom:1px solid var(--border); padding:10px 12px; text-align:left; white-space:nowrap; }
         th { position:sticky; top:0; z-index:1; background:var(--bg-soft); color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
@@ -145,10 +166,13 @@
         tbody tr:hover { background-color:#fafbfc; }
         tbody tr:last-child td { border-bottom:none; }
 
-        /* ===== Dashboard ===== */
-        #dashArea { display:none; margin-top:20px; }
-        .toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-sm); }
-        .toolbar-filters { display:flex; gap:8px; flex-wrap:wrap; }
+        /* ===== Home Sales Dashboard ===== */
+        #dashArea { display:none; }
+        .toolbar {
+            display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+            padding:10px 12px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-sm);
+        }
+        .toolbar-filters { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
         .period-bar { display:flex; align-items:center; gap:4px; background:var(--bg-soft); border:1px solid var(--border); border-radius:9px; padding:3px; }
         .period-bar select { border:none; background:transparent; font-weight:500; font-size:13px; color:var(--text); padding:6px 8px; cursor:pointer; border-radius:6px; }
         .period-bar select:focus { box-shadow:none; background:#fff; }
@@ -158,38 +182,60 @@
         .period-label { font-size:13px; font-weight:600; color:var(--text); min-width:104px; text-align:center; font-variant-numeric:tabular-nums; }
 
         .stat-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
-        #orderStats { grid-template-columns:repeat(4,1fr); }
         #financeStats { grid-template-columns:repeat(3,1fr); }
-        .stat-card { --tone:var(--subtle); position:relative; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px 18px; box-shadow:var(--shadow-sm); transition:border-color .15s, box-shadow .15s; }
+        #orderStats { grid-template-columns:repeat(4,1fr); }
+
+        .stat-card {
+            --tone:var(--subtle); position:relative; background:var(--surface); border:1px solid var(--border);
+            border-radius:var(--radius); padding:16px 18px; box-shadow:var(--shadow-sm); transition:border-color .15s, box-shadow .15s;
+        }
         .stat-card:hover { border-color:var(--border-strong); box-shadow:var(--shadow); }
-        .stat-card .lbl { display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:500; color:var(--muted); margin-bottom:10px; }
+        .stat-card .card-top { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+        .stat-card .lbl { display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:500; color:var(--muted); margin:0; }
         .stat-card .lbl::before { content:''; width:8px; height:8px; border-radius:2px; background:var(--tone); flex-shrink:0; }
-        .stat-card .val { font-size:24px; font-weight:700; letter-spacing:-.02em; line-height:1.2; color:var(--text); font-variant-numeric:tabular-nums; }
+        .stat-card .pct-chip { font-size:11px; font-weight:600; padding:2px 8px; border-radius:999px; background:var(--bg-soft); color:var(--text-2); border:1px solid var(--border); font-variant-numeric:tabular-nums; white-space:nowrap; flex-shrink:0; }
+        .stat-card .val { font-size:23px; font-weight:700; letter-spacing:-.025em; line-height:1.2; color:var(--text); font-variant-numeric:tabular-nums; }
         #financeStats .stat-card .val { font-size:21px; }
-        .stat-card .sub { font-size:12px; color:var(--muted); margin-top:6px; line-height:1.45; }
+        .stat-card .sub { font-size:11.5px; color:var(--muted); margin-top:6px; line-height:1.45; }
         .stat-card.green { --tone:var(--green); }
         .stat-card.red { --tone:var(--red); }
         .stat-card.amber { --tone:var(--amber); }
         .stat-card.navy { --tone:var(--navy-2); }
         .stat-card.blue { --tone:var(--blue); }
         .stat-card.purple { --tone:var(--purple); }
-        .stat-card.emph .val { color:var(--tone); }
+        .stat-card.emph { background:linear-gradient(180deg, #ffffff 0%, #f8fafc 100%); border-color:var(--border-strong); }
+        .stat-card.emph .val { color:var(--tone); font-size:23px !important; }
 
-        .two-col { display:grid; grid-template-columns:1.1fr .9fr; gap:12px; margin-top:12px; }
+        .two-col { display:grid; grid-template-columns:1.15fr .85fr; gap:12px; margin-top:12px; }
         .panel { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:18px 20px; box-shadow:var(--shadow-sm); }
         .panel-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; flex-wrap:wrap; }
         .panel-title { font-size:14px; font-weight:600; color:var(--text); margin:0 0 14px; }
         .panel-head .panel-title { margin:0; }
-        .bar-row { margin-bottom:14px; }
+
+        /* Upgraded chart summary strip */
+        .chart-kpis { display:flex; gap:20px; flex-wrap:wrap; padding-bottom:14px; margin-bottom:14px; border-bottom:1px solid var(--border); }
+        .chart-kpi-lbl { font-size:11px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+        .chart-kpi-val { font-size:15px; font-weight:700; color:var(--text); font-variant-numeric:tabular-nums; margin-top:2px; }
+
+        /* Donut + Status breakdown */
+        .status-viz { display:flex; align-items:center; gap:22px; flex-wrap:wrap; }
+        .status-donut-wrap { position:relative; width:132px; height:132px; flex-shrink:0; margin:0 auto; }
+        .status-donut-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; }
+        .status-donut-num { font-size:20px; font-weight:700; color:var(--text); line-height:1.1; font-variant-numeric:tabular-nums; }
+        .status-donut-lbl { font-size:10.5px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin-top:2px; }
+        .status-bars-list { flex:1; min-width:200px; }
+
+        .bar-row { margin-bottom:11px; }
         .bar-row:last-child { margin-bottom:0; }
-        .bar-row .top { display:flex; justify-content:space-between; font-size:13px; font-weight:500; color:var(--text-2); margin-bottom:6px; }
+        .bar-row .top { display:flex; justify-content:space-between; font-size:12.5px; font-weight:500; color:var(--text-2); margin-bottom:5px; }
         .bar-row .top span:last-child { color:var(--muted); font-variant-numeric:tabular-nums; }
-        .bar-track { background:#f1f3f6; border-radius:999px; height:8px; overflow:hidden; }
+        .bar-track { background:#f1f3f6; border-radius:999px; height:7px; overflow:hidden; }
         .bar-fill { height:100%; border-radius:999px; transition:width .3s ease; }
-        table.dash-table { width:100%; border-collapse:collapse; font-size:13px; }
+
+        table.dash-table { width:100%; border-collapse:collapse; font-size:12.5px; }
         table.dash-table th, table.dash-table td { position:static; padding:10px 8px; text-align:left; border-bottom:1px solid var(--border); white-space:normal; background:none; }
         table.dash-table th { color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
-        table.dash-table td { color:var(--text); }
+        table.dash-table td { color:var(--text); font-variant-numeric:tabular-nums; }
         table.dash-table tbody tr:hover { background:none; }
         .plat-dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:8px; }
         .empty-note { color:var(--muted); font-size:13px; padding:12px 0; }
@@ -199,14 +245,17 @@
         .reason-pill.blue { background:var(--blue-bg); color:var(--blue); }
         .reason-pill.purple { background:var(--purple-bg); color:var(--purple); }
 
-        /* ===== Grafik Tren Penjualan ===== */
         .chart-select { border:1px solid var(--border-strong); border-radius:var(--radius-sm); padding:7px 10px; font-size:13px; font-weight:500; color:var(--text); background:#fff; cursor:pointer; }
         #salesChartContainer svg text { font-family:'Inter',sans-serif; }
-        #salesChartContainer { margin-top:4px; }
+        #salesChartContainer svg rect.chart-bar { transition:opacity .15s; }
+        #salesChartContainer svg rect.chart-bar:hover { opacity:1 !important; }
 
-        .page-footer { margin-top:36px; padding-top:16px; border-top:1px solid var(--border); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--muted); }
-        .page-footer a { color:var(--text-2); text-decoration:none; font-weight:500; }
-        .page-footer a:hover { color:var(--text); }
+        /* ===== Sub-view workspace cards ===== */
+        .subview-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; box-shadow:var(--shadow-sm); }
+        .subview-card + .subview-card { margin-top:16px; }
+        .subview-card-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; flex-wrap:wrap; }
+        .subview-card-title { font-size:15px; font-weight:700; color:var(--text); margin:0; display:flex; align-items:center; gap:9px; }
+        .summary-info { font-size:12.5px; font-weight:500; color:var(--muted); }
 
         /* ===== Login Gate & Cloud Sync ===== */
         #loginGate { position:fixed; inset:0; background:var(--bg); display:flex; align-items:center; justify-content:center; z-index:9999; padding:20px; }
@@ -221,7 +270,7 @@
         .login-box .setup-url code { font-size:11px; color:var(--text-2); word-break:break-all; }
         #loginError { color:var(--red); font-size:12.5px; margin-top:10px; display:none; }
 
-        .sync-badge { display:inline-flex; align-items:center; gap:7px; font-size:12px; font-weight:500; padding:5px 11px 5px 10px; border-radius:999px; border:1px solid var(--border); background:#fff; color:var(--text-2); white-space:nowrap; }
+        .sync-badge { display:inline-flex; align-items:center; gap:7px; font-size:12px; font-weight:500; padding:6px 11px 6px 10px; border-radius:9px; border:1px solid var(--border); background:#fff; color:var(--text-2); white-space:nowrap; }
         .sync-badge::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--subtle); flex-shrink:0; }
         .sync-badge.ok::before { background:var(--green); box-shadow:0 0 0 3px rgba(5,150,105,.15); }
         .sync-badge.syncing { color:#1d4ed8; }
@@ -230,31 +279,38 @@
         .sync-badge.error::before { background:var(--red); }
         @keyframes syncPulse { 0%,100% { opacity:1; } 50% { opacity:.3; } }
 
-        /* ===== Responsive ===== */
-        @media (max-width: 960px) {
+        /* ===== Responsive (Mobile / Tablet Drawer & Pill Bar) ===== */
+        @media (max-width: 1024px) {
+            :root { --sidebar-w:216px; }
             #orderStats { grid-template-columns:repeat(3,1fr); }
             #financeStats { grid-template-columns:repeat(2,1fr); }
             .two-col { grid-template-columns:1fr; }
         }
-        @media (max-width: 680px) {
-            .topbar-inner { padding:10px 14px; }
-            .brand-sub, .hide-sm { display:none; }
-            .btn-link { padding:7px 9px; }
+        @media (max-width: 820px) {
+            .app-shell { flex-direction:column; }
+            .sidebar {
+                position:static; width:100%; height:auto; border-right:none; border-bottom:1px solid var(--border);
+                padding:10px 12px; flex-direction:column; gap:8px; overflow:visible;
+            }
+            .brand { padding:0 0 10px; margin-bottom:4px; justify-content:space-between; }
+            .sidebar-nav { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; -webkit-overflow-scrolling:touch; }
+            .nav-group { display:flex; gap:6px; margin:0; align-items:center; flex-shrink:0; }
+            .nav-group-label { display:none; }
+            .nav-item { width:auto; padding:7px 11px; font-size:12.5px; margin:0; white-space:nowrap; border:1px solid var(--border); background:var(--bg-soft); }
+            .nav-item.active { border-color:#0f172a; }
+            .sidebar-footer { flex-direction:row; justify-content:space-between; align-items:center; padding-top:8px; margin-top:0; }
+            .nav-ext-link { padding:6px 10px; font-size:12px; }
             .container { padding:18px 14px 36px; }
-            .page-intro h1 { font-size:19px; }
             .grid-upload, .form-grid { grid-template-columns:1fr; }
             #orderStats, #financeStats, .stat-grid { grid-template-columns:repeat(2,1fr); }
             .stat-card { padding:14px; }
-            .stat-card .val { font-size:20px; }
+            .stat-card .val { font-size:19px; }
             #financeStats .stat-card .val { font-size:18px; }
             .toolbar { flex-direction:column; align-items:stretch; }
             .toolbar > button { width:100%; }
-            .period-label { min-width:92px; font-size:12.5px; }
-            details summary { padding:13px 14px; flex-wrap:wrap; row-gap:4px; }
-            details .details-body { padding:14px; }
-            summary .summary-info { order:3; width:100%; text-align:left; padding-left:39px; font-size:12px; }
+            .period-label { min-width:88px; font-size:12.5px; }
         }
-        @media (max-width: 420px) {
+        @media (max-width: 460px) {
             th, td { font-size:11.5px; padding:8px 10px; }
         }
     </style>
@@ -276,295 +332,386 @@
     </div>
 </div>
 
-<header class="topbar">
-    <div class="topbar-inner">
+<div class="app-shell">
+    <aside class="sidebar">
         <div class="brand">
-            <div class="brand-mark"><svg class="ic" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 17v-4M13 17V8M18 17v-6"/></svg></div>
-            <div style="min-width:0;">
-                <div class="brand-name">Dashop</div>
-                <div class="brand-sub">Dashboard Penjualan &amp; Analitik Toko</div>
+            <div style="display:flex; align-items:center; gap:11px; min-width:0;">
+                <div class="brand-mark"><svg class="ic" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 17v-4M13 17V8M18 17v-6"/></svg></div>
+                <div style="min-width:0;">
+                    <div class="brand-name">Dashop</div>
+                    <div class="brand-sub">Analitik Penjualan</div>
+                </div>
             </div>
         </div>
-        <div class="topbar-actions">
-            <a class="btn-link" href="modal-kalkulator.html" title="Kalkulator Modal Harian (Scan Resi)">
+
+        <nav class="sidebar-nav" aria-label="Menu Dashboard">
+            <div class="nav-group">
+                <div class="nav-group-label">Utama</div>
+                <button type="button" class="nav-item active" data-target="overview" onclick="switchView('overview')">
+                    <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+                    <span class="nav-lbl">Ringkasan Penjualan</span>
+                </button>
+                <button type="button" class="nav-item" data-target="upload" onclick="switchView('upload')">
+                    <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    <span class="nav-lbl">Upload Data</span>
+                    <span class="nav-badge" id="navBadgeOrders" style="display:none;">0</span>
+                </button>
+            </div>
+
+            <div class="nav-group">
+                <div class="nav-group-label">Tindak Lanjut</div>
+                <button type="button" class="nav-item" data-target="retur" onclick="switchView('retur')">
+                    <svg class="ic" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>
+                    <span class="nav-lbl">Retur &amp; Gagal Kirim</span>
+                    <span class="nav-badge warn" id="navBadgeRetur" style="display:none;">0</span>
+                </button>
+                <button type="button" class="nav-item" data-target="hilang" onclick="switchView('hilang')">
+                    <svg class="ic" viewBox="0 0 24 24"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <span class="nav-lbl">Paket Hilang</span>
+                    <span class="nav-badge purple" id="navBadgeHilang" style="display:none;">0</span>
+                </button>
+                <button type="button" class="nav-item" data-target="nosku" onclick="switchView('nosku')">
+                    <svg class="ic" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    <span class="nav-lbl">Tanpa SKU</span>
+                    <span class="nav-badge danger" id="navBadgeNoSku" style="display:none;">0</span>
+                </button>
+                <button type="button" class="nav-item" data-target="anomali" onclick="switchView('anomali')">
+                    <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <span class="nav-lbl">Anomali Data</span>
+                    <span class="nav-badge warn" id="navBadgeAnomali" style="display:none;">0</span>
+                </button>
+            </div>
+
+            <div class="nav-group">
+                <div class="nav-group-label">Data &amp; Pengaturan</div>
+                <button type="button" class="nav-item" data-target="sku-detail" onclick="switchView('sku-detail')">
+                    <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                    <span class="nav-lbl">Detail Per SKU</span>
+                </button>
+                <button type="button" class="nav-item" data-target="hpp" onclick="switchView('hpp')">
+                    <svg class="ic" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                    <span class="nav-lbl">Data HPP (Modal)</span>
+                </button>
+            </div>
+        </nav>
+
+        <div class="sidebar-footer">
+            <a class="nav-ext-link" href="modal-kalkulator.html" title="Kalkulator Modal Harian (Scan Resi)">
                 <svg class="ic" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><path d="M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14v4M8 18h.01M12 18h.01"/></svg>
-                <span class="hide-sm">Kalkulator Modal</span>
+                <span>Kalkulator Modal</span>
             </a>
             <span class="sync-badge ok" id="syncBadge">Tersinkron</span>
         </div>
-    </div>
-</header>
+    </aside>
 
-<main class="container">
-    <div class="page-intro">
-        <h1>Ringkasan Penjualan</h1>
-        <p>Upload file pesanan &amp; pencairan Shopee + TikTok. Data tersimpan di cloud — bisa diakses dari device manapun.</p>
-    </div>
+    <div class="main-wrap">
+        <main class="container">
 
-    <details id="uploadDetails" open>
-        <summary>
-            <span class="sum-title"><span class="sum-icon"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>Upload Data</span>
-            <span class="summary-info" id="uploadSummaryInfo"></span>
-        </summary>
-        <div class="details-body">
-            <div class="grid-upload">
-                <div class="box">
-                    <div class="box-head">
-                        <div class="box-icon"><svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
-                        <div>
-                            <label for="fPesanan">File Pesanan (Order)</label>
-                            <span class="note">Upload file pesanan Shopee &amp; TikTok</span>
+            <!-- ===== VIEW 1: HOME / RINGKASAN PENJUALAN ===== -->
+            <section class="view-pane active" data-view="overview">
+                <div class="view-head">
+                    <div>
+                        <h1>Ringkasan Penjualan</h1>
+                        <p>Performa penjualan, laba bersih, status pengiriman, dan tren toko Shopee &amp; TikTok.</p>
+                    </div>
+                    <span class="view-meta-pill" id="homeOrderCountPill">Memuat data…</span>
+                </div>
+
+                <div id="emptyHomeState" class="empty-home">
+                    <div class="empty-home-icon"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+                    <h3>Belum Ada Data Penjualan</h3>
+                    <p>Upload file pesanan dan pencairan Shopee/TikTok untuk menampilkan ringkasan omzet, HPP, laba bersih, serta monitoring retur &amp; paket hilang.</p>
+                    <button type="button" onclick="switchView('upload')">Upload Data Sekarang</button>
+                </div>
+
+                <div id="dashArea">
+                    <div class="toolbar">
+                        <div class="toolbar-filters">
+                            <div class="period-bar">
+                                <select id="periodGranularity" onchange="onGranularityChange()">
+                                    <option value="day">Harian</option>
+                                    <option value="week">Mingguan</option>
+                                    <option value="month" selected>Bulanan</option>
+                                    <option value="quarter">Kuartal</option>
+                                    <option value="year">Tahunan</option>
+                                </select>
+                                <span class="divider"></span>
+                                <button type="button" class="nav-btn" onclick="shiftPeriod(-1)" aria-label="Periode sebelumnya"><svg class="ic" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
+                                <div class="period-label" id="periodLabel">-</div>
+                                <button type="button" class="nav-btn" onclick="shiftPeriod(1)" aria-label="Periode berikutnya"><svg class="ic" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
+                            </div>
+                            <div class="period-bar">
+                                <select id="platformFilterSelect" onchange="onPlatformFilterChange()">
+                                    <option value="all" selected>Semua Platform</option>
+                                    <option value="Shopee">Shopee</option>
+                                    <option value="Tiktok">TikTok</option>
+                                </select>
+                            </div>
+                            <div class="period-bar">
+                                <select id="tokoFilterSelect" onchange="onTokoFilterChange()">
+                                    <option value="all" selected>Semua Toko</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button class="btn-success" onclick="downloadExcel()">
+                            <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            Download Rekap
+                        </button>
+                    </div>
+
+                    <div class="section-title">Ringkasan Keuangan</div>
+                    <div class="stat-grid" id="financeStats"></div>
+
+                    <div class="section-title">Status Pesanan &amp; Pengiriman</div>
+                    <div class="stat-grid" id="orderStats"></div>
+
+                    <div class="section-title">Analitik</div>
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div class="panel-title">Tren Penjualan</div>
+                            <select class="chart-select" id="chartMetricSelect" onchange="onChartMetricChange()">
+                                <option value="omset">Pencairan</option>
+                                <option value="gmv">Omzet / GMV</option>
+                                <option value="laba">Laba Bersih</option>
+                                <option value="jumlah">Jumlah Pesanan</option>
+                            </select>
+                        </div>
+                        <div id="salesChartContainer"></div>
+                    </div>
+
+                    <div class="two-col">
+                        <div class="panel">
+                            <div class="panel-title">Proporsi Status Pesanan</div>
+                            <div id="statusBars"></div>
+                        </div>
+                        <div class="panel">
+                            <div class="panel-title">Performa Per Platform</div>
+                            <table class="dash-table" id="platformTable"></table>
                         </div>
                     </div>
-                    <input type="file" id="fPesanan" accept=".xlsx, .xls, .csv" multiple>
-                    <input type="text" id="namaTokoInput" class="input" placeholder="Nama toko (opsional, misal: Toko A)">
-                    <span class="note">Kalau kamu jual di lebih dari 1 toko, kasih label di sini biar bisa difilter per-toko nanti. Kosongkan kalau cuma punya 1 toko.</span>
                 </div>
-                <div class="box">
-                    <div class="box-head">
-                        <div class="box-icon"><svg class="ic" viewBox="0 0 24 24"><path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg></div>
-                        <div>
-                            <label for="fSaldo">File Pencairan (Saldo/Income)</label>
-                            <span class="note">Upload file pencairan Shopee &amp; TikTok (biaya iklan otomatis kebaca dari sini juga)</span>
+            </section>
+
+            <!-- ===== VIEW 2: UPLOAD DATA ===== -->
+            <section class="view-pane" data-view="upload">
+                <div class="view-head">
+                    <div>
+                        <h1>Upload Data</h1>
+                        <p>Gabungkan file pesanan &amp; pencairan Shopee/TikTok ke cloud database.</p>
+                    </div>
+                    <span class="summary-info" id="uploadSummaryInfo"></span>
+                </div>
+
+                <div class="panel" id="uploadDetails">
+                    <div class="grid-upload">
+                        <div class="box">
+                            <div class="box-head">
+                                <div class="box-icon"><svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+                                <div>
+                                    <label for="fPesanan">File Pesanan (Order)</label>
+                                    <span class="note">Upload file pesanan Shopee &amp; TikTok (.xlsx, .xls, .csv)</span>
+                                </div>
+                            </div>
+                            <input type="file" id="fPesanan" accept=".xlsx, .xls, .csv" multiple>
+                            <input type="text" id="namaTokoInput" class="input" placeholder="Nama toko (opsional, misal: Toko A)">
+                            <span class="note">Kalau jual di lebih dari 1 toko, isi label di sini agar bisa difilter per toko. Kosongkan jika hanya 1 toko.</span>
+                        </div>
+                        <div class="box">
+                            <div class="box-head">
+                                <div class="box-icon"><svg class="ic" viewBox="0 0 24 24"><path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg></div>
+                                <div>
+                                    <label for="fSaldo">File Pencairan (Saldo/Income)</label>
+                                    <span class="note">Upload file pencairan Shopee &amp; TikTok (biaya iklan otomatis terbaca)</span>
+                                </div>
+                            </div>
+                            <input type="file" id="fSaldo" accept=".xlsx, .xls, .csv" multiple>
                         </div>
                     </div>
-                    <input type="file" id="fSaldo" accept=".xlsx, .xls, .csv" multiple>
+
+                    <div class="upload-actions">
+                        <button class="btn-main" onclick="prosesData()">Proses &amp; Gabungkan ke Dashboard</button>
+                        <button class="btn-danger-ghost" onclick="resetAllData()">
+                            <svg class="ic" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                            Hapus Semua Data Tersimpan
+                        </button>
+                    </div>
+                    <div id="statusMsg"></div>
                 </div>
-            </div>
+            </section>
 
-            <div class="upload-actions">
-                <button class="btn-main" onclick="prosesData()">Proses &amp; Gabungkan ke Dashboard</button>
-                <button class="btn-danger-ghost" onclick="resetAllData()">
-                    <svg class="ic" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                    Hapus Semua Data Tersimpan
-                </button>
-            </div>
-            <div id="statusMsg"></div>
-        </div>
-    </details>
-
-    <div id="dashArea">
-        <div class="toolbar">
-            <div class="toolbar-filters">
-                <div class="period-bar">
-                    <select id="periodGranularity" onchange="onGranularityChange()">
-                        <option value="day">Harian</option>
-                        <option value="week">Mingguan</option>
-                        <option value="month" selected>Bulanan</option>
-                        <option value="quarter">Kuartal</option>
-                        <option value="year">Tahunan</option>
-                    </select>
-                    <span class="divider"></span>
-                    <button type="button" class="nav-btn" onclick="shiftPeriod(-1)" aria-label="Periode sebelumnya"><svg class="ic" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
-                    <div class="period-label" id="periodLabel">-</div>
-                    <button type="button" class="nav-btn" onclick="shiftPeriod(1)" aria-label="Periode berikutnya"><svg class="ic" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
+            <!-- ===== VIEW 3: RETUR & GAGAL KIRIM ===== -->
+            <section class="view-pane" data-view="retur">
+                <div class="view-head">
+                    <div>
+                        <h1>Pesanan Retur &amp; Gagal Kirim</h1>
+                        <p>Pantau paket yang dikembalikan pembeli atau gagal terkirim agar modal (HPP) aman.</p>
+                    </div>
+                    <span class="summary-info" id="returSummaryInfo"></span>
                 </div>
-                <div class="period-bar">
-                    <select id="platformFilterSelect" onchange="onPlatformFilterChange()">
-                        <option value="all" selected>Semua Platform</option>
-                        <option value="Shopee">Shopee</option>
-                        <option value="Tiktok">TikTok</option>
-                    </select>
+                <div class="subview-card" id="returDetails">
+                    <p class="note" style="margin:0 0 14px;">Centang hanya kalau paketnya <b>benar-benar sudah diterima fisik di gudang</b>, jangan hanya percaya status kurir. Yang belum dicentang = modal masih berisiko dan perlu ditelusuri ke ekspedisi.</p>
+                    <input type="text" id="returSearchInput" class="input" placeholder="Cari No. Pesanan, No. Resi, atau alasan..." oninput="renderReturList()" style="margin-bottom:14px;">
+                    <div class="table-wrapper">
+                        <table id="returTable">
+                            <thead><tr><th>No. Pesanan</th><th>No. Resi</th><th>Tanggal</th><th>Platform</th><th>Jenis &amp; Alasan</th><th>Modal (HPP)</th><th>Sampai Gudang</th></tr></thead>
+                            <tbody id="returTableBody"></tbody>
+                        </table>
+                    </div>
                 </div>
-                <div class="period-bar">
-                    <select id="tokoFilterSelect" onchange="onTokoFilterChange()">
-                        <option value="all" selected>Semua Toko</option>
-                    </select>
+            </section>
+
+            <!-- ===== VIEW 4: PAKET HILANG ===== -->
+            <section class="view-pane" data-view="hilang">
+                <div class="view-head">
+                    <div>
+                        <h1>Paket Hilang (Klaim Shopee)</h1>
+                        <p>Verifikasi dana penggantian penuh dari platform untuk paket yang hilang di perjalanan.</p>
+                    </div>
+                    <span class="summary-info" id="hilangSummaryInfo"></span>
                 </div>
-            </div>
-            <button class="btn-success" onclick="downloadExcel()">
-                <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                Download Rekap
-            </button>
-        </div>
+                <div class="subview-card" id="hilangDetails">
+                    <p class="note" style="margin:0 0 14px;">Berbeda dari retur, barang hilang tidak balik ke gudang sehingga <b>HPP tetap dihitung keluar</b> dan ditutup oleh dana penggantian sesuai nilai omzet. Jika penggantian masuk di file pencairan dengan No. Pesanan yang sama, status otomatis terverifikasi cair; jika masuk sebagai kompensasi terpisah, centang manual setelah dana diterima.</p>
+                    <div class="table-wrapper">
+                        <table id="hilangTable">
+                            <thead><tr><th>No. Pesanan</th><th>No. Resi</th><th>Tanggal</th><th>Platform</th><th>Modal (HPP)</th><th>Penggantian (Omset)</th><th>Sudah Diganti</th></tr></thead>
+                            <tbody id="hilangTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
 
-        <div class="section-title">Ringkasan Pesanan</div>
-        <div class="stat-grid" id="orderStats"></div>
+            <!-- ===== VIEW 5: TANPA SKU ===== -->
+            <section class="view-pane" data-view="nosku">
+                <div class="view-head">
+                    <div>
+                        <h1>Pesanan Tanpa SKU</h1>
+                        <p>Lengkapi kode SKU item agar HPP dan laba bersih setiap pesanan dapat dihitung otomatis.</p>
+                    </div>
+                    <span class="summary-info" id="noSkuSummaryInfo"></span>
+                </div>
+                <div class="subview-card" id="noSkuDetails">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; flex-wrap:wrap;">
+                        <p class="note" style="margin:0; max-width:680px;">Item di bawah ini belum punya SKU di file pesanan aslinya, jadi HPP-nya tidak bisa dihitung otomatis.</p>
+                        <button type="button" class="btn-outline" onclick="downloadNoSkuList()">
+                            <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            Download Daftar (untuk diisi SKU)
+                        </button>
+                    </div>
+                    <div class="table-wrapper">
+                        <table id="noSkuTable">
+                            <thead><tr><th>No. Pesanan</th><th>Nama Produk</th><th>Jumlah</th><th>Platform</th><th>Tanggal</th><th>Status</th></tr></thead>
+                            <tbody id="noSkuTableBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="box" style="margin-top:16px;">
+                        <label for="fSkuOverride">Upload kembali file yang sudah diisi kolom SKU-nya</label>
+                        <span class="note" style="margin-bottom:10px;">Buka file yang didownload, isi kolom "SKU" untuk baris yang relevan (baris kosong diabaikan), lalu upload lagi di sini.</span>
+                        <input type="file" id="fSkuOverride" accept=".xlsx, .xls, .csv">
+                        <button type="button" onclick="prosesSkuOverride()" style="margin-top:8px;">Simpan SKU yang Diisi</button>
+                    </div>
+                </div>
+            </section>
 
-        <div class="section-title">Ringkasan Keuangan</div>
-        <div class="stat-grid" id="financeStats"></div>
+            <!-- ===== VIEW 6: ANOMALI DATA ===== -->
+            <section class="view-pane" data-view="anomali">
+                <div class="view-head">
+                    <div>
+                        <h1>Anomali Data &amp; Pencairan</h1>
+                        <p>Pesanan dengan status tidak dikenal dan transaksi pencairan yang belum terklasifikasi.</p>
+                    </div>
+                </div>
+                <div class="subview-card" id="anomaliStatusDetails">
+                    <div class="subview-card-head">
+                        <h2 class="subview-card-title">Pesanan Tanpa Status / Anomali</h2>
+                        <span class="summary-info" id="anomaliStatusSummaryInfo"></span>
+                    </div>
+                    <p class="note" style="margin:0 0 14px;">Pesanan di bawah ini tidak masuk kategori status manapun — kemungkinan status kosong/rusak dari file aslinya.</p>
+                    <div class="table-wrapper">
+                        <table id="anomaliStatusTable">
+                            <thead><tr><th>No. Pesanan</th><th>Platform</th><th>Tanggal</th><th>Omset</th></tr></thead>
+                            <tbody id="anomaliStatusTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="subview-card" id="anomaliTransDetails">
+                    <div class="subview-card-head">
+                        <h2 class="subview-card-title">Transaksi Pencairan Tidak Terklasifikasi</h2>
+                        <span class="summary-info" id="anomaliTransSummaryInfo"></span>
+                    </div>
+                    <p class="note" style="margin:0 0 14px;">Baris transaksi di file pencairan yang bukan pembayaran order dan bukan biaya iklan yang dikenali sistem (mis. refund, kompensasi, atau penalti).</p>
+                    <div class="table-wrapper">
+                        <table id="anomaliTransTable">
+                            <thead><tr><th>Tanggal</th><th>Deskripsi</th><th>Jumlah</th></tr></thead>
+                            <tbody id="anomaliTransTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
 
-        <div class="section-title">Analitik</div>
-        <div class="panel">
-            <div class="panel-head">
-                <div class="panel-title">Tren Penjualan</div>
-                <select class="chart-select" id="chartMetricSelect" onchange="onChartMetricChange()">
-                    <option value="omset">Pencairan</option>
-                    <option value="gmv">Omzet / GMV</option>
-                    <option value="laba">Laba Bersih</option>
-                    <option value="jumlah">Jumlah Pesanan</option>
-                </select>
-            </div>
-            <div id="salesChartContainer"></div>
-        </div>
+            <!-- ===== VIEW 7: DETAIL PER SKU ===== -->
+            <section class="view-pane" data-view="sku-detail">
+                <div class="view-head">
+                    <div>
+                        <h1>Detail Data Per SKU</h1>
+                        <p>Pratinjau baris pesanan per SKU beserta export lengkap ke Excel.</p>
+                    </div>
+                    <button class="btn-success" id="btnDownload" onclick="downloadExcel()">
+                        <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        Download Rekap Excel
+                    </button>
+                </div>
+                <div class="subview-card">
+                    <div class="table-wrapper">
+                        <table id="previewTable">
+                            <thead id="tableHead"></thead>
+                            <tbody id="tableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
 
-        <div class="two-col">
-            <div class="panel">
-                <div class="panel-title">Breakdown Status Pesanan</div>
-                <div id="statusBars"></div>
-            </div>
-            <div class="panel">
-                <div class="panel-title">Per Platform</div>
-                <table class="dash-table" id="platformTable"></table>
-            </div>
-        </div>
+            <!-- ===== VIEW 8: DATA HPP ===== -->
+            <section class="view-pane" data-view="hpp">
+                <div class="view-head">
+                    <div>
+                        <h1>Data HPP (Harga Pokok / Modal)</h1>
+                        <p>Kelola versi harga modal per SKU berdasarkan tanggal berlaku.</p>
+                    </div>
+                    <span class="summary-info" id="hppSummaryInfo"></span>
+                </div>
+                <div class="subview-card" id="hppDetails">
+                    <span class="note" style="margin-bottom:14px;">Upload file dengan kolom <b>SKU</b> dan <b>Harga Modal</b>, lalu kasih nama &amp; tanggal mulai berlaku. Jika harga modal berubah nanti, upload periode baru tanpa mengubah laba pesanan lama.</span>
+                    <div class="form-grid">
+                        <div>
+                            <label for="hppVersionLabel">Nama Periode</label>
+                            <input type="text" id="hppVersionLabel" class="input" placeholder="misal: Juli - seterusnya">
+                        </div>
+                        <div>
+                            <label for="hppVersionDate">Berlaku Mulai</label>
+                            <input type="date" id="hppVersionDate" class="input">
+                        </div>
+                    </div>
+                    <input type="file" id="fHPP" accept=".xlsx, .xls, .csv" multiple>
+                    <div style="display:flex; gap:10px; margin-top:10px; flex-wrap:wrap;">
+                        <button type="button" onclick="prosesHPP()">Simpan Periode HPP</button>
+                        <button type="button" class="btn-outline" onclick="downloadTemplateHPP()">Download Template</button>
+                        <button type="button" class="btn-outline" onclick="toggleHPPHistoryView()">Lihat Periode HPP</button>
+                    </div>
+                    <div id="hppStatus" style="margin-top:12px; font-size:12.5px;"></div>
+                    <div id="hppHistoryView" style="display:none; margin-top:14px;">
+                        <div class="table-wrapper">
+                            <table id="hppHistoryTable">
+                                <thead><tr><th>Nama Periode</th><th>Berlaku Mulai</th><th>Jumlah SKU</th><th>Aksi</th></tr></thead>
+                                <tbody id="hppHistoryTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
     </div>
-
-    <div class="group-label">Perlu Ditindaklanjuti</div>
-
-    <details id="noSkuDetails">
-        <summary>
-            <span class="sum-title"><span class="sum-icon tone-amber"><svg class="ic" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>Pesanan Tanpa SKU</span>
-            <span class="summary-info" id="noSkuSummaryInfo"></span>
-        </summary>
-        <div class="details-body">
-            <p class="note" style="margin:0 0 14px;">Item di bawah ini belum punya SKU di file pesanan aslinya, jadi HPP-nya tidak bisa dihitung otomatis (Laba Bersih order terkait juga jadi "belum diketahui"). Order-nya tetap tercatat normal — cuma modalnya belum kehitung.</p>
-            <div style="display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap;">
-                <button type="button" class="btn-outline" onclick="downloadNoSkuList()">
-                    <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                    Download Daftar (untuk diisi SKU)
-                </button>
-            </div>
-            <div class="table-wrapper">
-                <table id="noSkuTable">
-                    <thead><tr><th>No. Pesanan</th><th>Nama Produk</th><th>Jumlah</th><th>Platform</th><th>Tanggal</th><th>Status</th></tr></thead>
-                    <tbody id="noSkuTableBody"></tbody>
-                </table>
-            </div>
-            <div class="box" style="margin-top:16px;">
-                <label for="fSkuOverride">Upload kembali file yang sudah diisi kolom SKU-nya</label>
-                <span class="note" style="margin-bottom:10px;">Buka file yang barusan didownload, isi kolom "SKU" untuk baris yang relevan (baris yang dibiarkan kosong akan diabaikan), lalu upload lagi di sini. Sistem akan mencocokkan berdasarkan No. Pesanan + Nama Produk.</span>
-                <input type="file" id="fSkuOverride" accept=".xlsx, .xls, .csv">
-                <button type="button" onclick="prosesSkuOverride()" style="margin-top:8px;">Simpan SKU yang Diisi</button>
-            </div>
-        </div>
-    </details>
-
-    <details id="returDetails">
-        <summary>
-            <span class="sum-title"><span class="sum-icon tone-amber"><svg class="ic" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg></span>Pesanan Retur &amp; Gagal Kirim</span>
-            <span class="summary-info" id="returSummaryInfo"></span>
-        </summary>
-        <div class="details-body">
-            <p class="note" style="margin:0 0 14px;">Daftar pesanan berstatus Retur/Pengembalian &amp; gagal kirim, diurutkan dari yang terbaru. Meski gagal terkirim, modal (HPP) sudah terlanjur keluar — centang cuma kalau paketnya <b>benar-benar sudah kamu terima fisik di gudang</b>, jangan cuma percaya status "retur selesai" dari sistem kurir (kadang statusnya sudah selesai tapi barangnya nggak pernah sampai). Yang belum dicentang = modal masih "berisiko" dan perlu ditelusuri manual ke kurir/ekspedisi.</p>
-            <input type="text" id="returSearchInput" class="input" placeholder="Cari No. Pesanan, No. Resi, atau alasan..." oninput="renderReturList()" style="margin-bottom:14px;">
-            <div class="table-wrapper">
-                <table id="returTable">
-                    <thead><tr><th>No. Pesanan</th><th>No. Resi</th><th>Tanggal</th><th>Platform</th><th>Jenis &amp; Alasan</th><th>Modal (HPP)</th><th>Sampai Gudang</th></tr></thead>
-                    <tbody id="returTableBody"></tbody>
-                </table>
-            </div>
-        </div>
-    </details>
-
-    <details id="hilangDetails">
-        <summary>
-            <span class="sum-title"><span class="sum-icon tone-purple"><svg class="ic" viewBox="0 0 24 24"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></span>Paket Hilang (Klaim Shopee)</span>
-            <span class="summary-info" id="hilangSummaryInfo"></span>
-        </summary>
-        <div class="details-body">
-            <p class="note" style="margin:0 0 14px;">Daftar pesanan dengan status paket hilang. Berbeda dari retur, barang tidak kembali ke gudang sehingga <b>HPP tetap dihitung keluar</b> dan ditutup oleh dana penggantian dari Shopee (sesuai nilai omzet). Jika penggantian sudah masuk di file pencairan dengan No. Pesanan yang sama, statusnya otomatis terverifikasi cair; jika penggantiannya masuk sebagai saldo kompensasi terpisah, centang manual setelah dana diterima.</p>
-            <div class="table-wrapper">
-                <table id="hilangTable">
-                    <thead><tr><th>No. Pesanan</th><th>No. Resi</th><th>Tanggal</th><th>Platform</th><th>Modal (HPP)</th><th>Penggantian (Omset)</th><th>Sudah Diganti</th></tr></thead>
-                    <tbody id="hilangTableBody"></tbody>
-                </table>
-            </div>
-        </div>
-    </details>
-
-    <details id="anomaliStatusDetails">
-        <summary>
-            <span class="sum-title"><span class="sum-icon"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>Pesanan Tanpa Status / Anomali</span>
-            <span class="summary-info" id="anomaliStatusSummaryInfo"></span>
-        </summary>
-        <div class="details-body">
-            <p class="note" style="margin:0 0 14px;">Pesanan di bawah ini tidak masuk kategori status manapun (bukan Selesai, Dibatalkan, Diproses, atau Retur) — kemungkinan data status-nya kosong/rusak dari file aslinya. Perlu ditelusuri manual ke Shopee/TikTok Seller Center.</p>
-            <div class="table-wrapper">
-                <table id="anomaliStatusTable">
-                    <thead><tr><th>No. Pesanan</th><th>Platform</th><th>Tanggal</th><th>Omset</th></tr></thead>
-                    <tbody id="anomaliStatusTableBody"></tbody>
-                </table>
-            </div>
-        </div>
-    </details>
-
-    <details id="anomaliTransDetails">
-        <summary>
-            <span class="sum-title"><span class="sum-icon"><svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/></svg></span>Transaksi Pencairan Tidak Terklasifikasi</span>
-            <span class="summary-info" id="anomaliTransSummaryInfo"></span>
-        </summary>
-        <div class="details-body">
-            <p class="note" style="margin:0 0 14px;">Baris transaksi di file pencairan yang bukan pembayaran order dan bukan biaya iklan yang dikenali sistem — bisa jadi refund, penalti, atau biaya lain. Tidak masuk ke perhitungan manapun di dashboard; cek manual untuk memastikan tidak ada yang perlu dikoreksi.</p>
-            <div class="table-wrapper">
-                <table id="anomaliTransTable">
-                    <thead><tr><th>Tanggal</th><th>Deskripsi</th><th>Jumlah</th></tr></thead>
-                    <tbody id="anomaliTransTableBody"></tbody>
-                </table>
-            </div>
-        </div>
-    </details>
-
-    <div class="group-label">Data &amp; Pengaturan</div>
-
-    <details>
-        <summary>
-            <span class="sum-title"><span class="sum-icon"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg></span>Detail Data Per SKU &amp; Download Excel</span>
-        </summary>
-        <div class="details-body">
-            <button class="btn-success btn-block" id="btnDownload" onclick="downloadExcel()" style="margin-bottom:14px;">
-                <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                Download Rekap
-            </button>
-            <div class="table-wrapper">
-                <table id="previewTable">
-                    <thead id="tableHead"></thead>
-                    <tbody id="tableBody"></tbody>
-                </table>
-            </div>
-        </div>
-    </details>
-
-    <details id="hppDetails">
-        <summary>
-            <span class="sum-title"><span class="sum-icon"><svg class="ic" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>Data HPP (Harga Pokok / Modal)</span>
-            <span class="summary-info" id="hppSummaryInfo"></span>
-        </summary>
-        <div class="details-body">
-            <span class="note" style="margin-bottom:14px;">Upload file dengan kolom <b>SKU</b> dan <b>Harga Modal</b>, lalu kasih nama &amp; tanggal mulai berlaku periode ini. Kalau harga modal berubah lagi nanti, tinggal upload periode baru — periode lama tetap tersimpan, jadi laba pesanan lama tidak ikut berubah.</span>
-            <div class="form-grid">
-                <div>
-                    <label for="hppVersionLabel">Nama Periode</label>
-                    <input type="text" id="hppVersionLabel" class="input" placeholder="misal: Juli - seterusnya">
-                </div>
-                <div>
-                    <label for="hppVersionDate">Berlaku Mulai</label>
-                    <input type="date" id="hppVersionDate" class="input">
-                </div>
-            </div>
-            <input type="file" id="fHPP" accept=".xlsx, .xls, .csv" multiple>
-            <div style="display:flex; gap:10px; margin-top:10px; flex-wrap:wrap;">
-                <button type="button" onclick="prosesHPP()">Simpan Periode HPP</button>
-                <button type="button" class="btn-outline" onclick="downloadTemplateHPP()">Download Template</button>
-                <button type="button" class="btn-outline" onclick="toggleHPPHistoryView()">Lihat Periode HPP</button>
-            </div>
-            <div id="hppStatus" style="margin-top:12px; font-size:12.5px;"></div>
-            <div id="hppHistoryView" style="display:none; margin-top:14px;">
-                <div class="table-wrapper">
-                    <table id="hppHistoryTable">
-                        <thead><tr><th>Nama Periode</th><th>Berlaku Mulai</th><th>Jumlah SKU</th><th>Aksi</th></tr></thead>
-                        <tbody id="hppHistoryTableBody"></tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </details>
-
-    <footer class="page-footer">
-        <span>Dashop · Data tersinkron ke cloud</span>
-        <a href="modal-kalkulator.html">Buka Kalkulator Modal Harian (Scan Resi) →</a>
-    </footer>
-</main>
+</div>
 
 <script>
     let finalData = [];
@@ -590,6 +737,43 @@
         "Drop Off", "Dikirim", "Sampai", "Retur", "Keterangan", "Omset Bersih",
         "HPP", "Laba Bersih"
     ];
+
+    function switchView(viewName) {
+        document.querySelectorAll('.view-pane').forEach(p => {
+            p.classList.toggle('active', p.getAttribute('data-view') === viewName);
+        });
+        document.querySelectorAll('.nav-item').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-target') === viewName);
+        });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateNavBadges() {
+        const setBadge = (id, count) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            if (count > 0) {
+                el.style.display = 'inline-block';
+                el.innerText = count > 999 ? '999+' : String(count);
+            } else {
+                el.style.display = 'none';
+            }
+        };
+        const unconfirmedRetur = returList.filter(r => !returConfirmations[r.noPesanan]).length;
+        const pendingHilang = hilangList.filter(h => !(h.omset !== "" && h.omset > 0) && !returConfirmations[h.noPesanan]).length;
+        setBadge('navBadgeOrders', allOrders.length);
+        setBadge('navBadgeRetur', unconfirmedRetur);
+        setBadge('navBadgeHilang', pendingHilang);
+        setBadge('navBadgeNoSku', itemsTanpaSKU.length);
+        setBadge('navBadgeAnomali', ordersTanpaStatus.length + allUnclassifiedEntries.length);
+
+        const homePill = document.getElementById('homeOrderCountPill');
+        if (homePill) {
+            homePill.innerText = allOrders.length > 0
+                ? `${allOrders.length.toLocaleString('id-ID')} pesanan tersimpan`
+                : 'Belum ada data';
+        }
+    }
 
     // FUNGSI SUPER CLEANER: Ngebabat habis semua spasi, koma, kutip, dll. Sisakan huruf & angka!
     function cleanID(id) {
@@ -1515,11 +1699,14 @@
         localStorage.removeItem(LS_UPDATED);
         allOrders = []; allAdSpendEntries = []; finalData = []; allUnclassifiedEntries = []; ordersTanpaStatus = []; returList = []; hilangList = [];
         document.getElementById('dashArea').style.display = "none";
+        const emptyHome = document.getElementById('emptyHomeState');
+        if (emptyHome) emptyHome.style.display = "block";
         const msg = document.getElementById('statusMsg');
         msg.className = ""; msg.innerText = "";
         document.getElementById('uploadSummaryInfo').innerText = "";
         document.getElementById('btnDownload').style.display = "none";
         document.getElementById('uploadDetails').open = true;
+        updateNavBadges();
         queueSyncToCloud(); // push status kosong ini ke cloud juga, biar device lain ikut ke-reset
     }
 
@@ -1884,9 +2071,12 @@
         const msg = document.getElementById('statusMsg');
         msg.className = statusClass;
         msg.innerText = statusText;
-        document.getElementById('btnDownload').style.display = "flex";
+        const emptyHome = document.getElementById('emptyHomeState');
+        if (emptyHome) emptyHome.style.display = allOrders.length > 0 ? "none" : "block";
+        document.getElementById('btnDownload').style.display = "inline-flex";
         document.getElementById('uploadDetails').open = false;
         document.getElementById('uploadSummaryInfo').innerText = `— ${allOrders.length} pesanan tersimpan`;
+        updateNavBadges();
     }
 
     // Muat data tersimpan (kalau ada) begitu halaman dibuka
@@ -1899,7 +2089,8 @@
         if (Object.keys(persistedOrders).length === 0) {
             renderAnomaliList();
             renderReturList();
-        renderHilangList();
+            renderHilangList();
+            updateNavBadges();
             return;
         }
 
@@ -2267,43 +2458,78 @@
         return buckets;
     }
 
+    function fmtCompactAxis(n) {
+        const abs = Math.abs(n);
+        const sign = n < 0 ? '-' : '';
+        if (chartMetric === 'jumlah') return sign + Math.round(abs);
+        if (abs >= 1e9) return sign + (abs / 1e9).toFixed(1).replace(/\.0$/, '') + ' M';
+        if (abs >= 1e6) return sign + (abs / 1e6).toFixed(1).replace(/\.0$/, '') + ' jt';
+        if (abs >= 1e3) return sign + Math.round(abs / 1e3) + ' rb';
+        return sign + Math.round(abs);
+    }
+
     function renderSalesChart(orders, gran, start, end) {
         const container = document.getElementById('salesChartContainer');
         if (!container) return;
 
         const buckets = bucketOrdersForChart(orders, gran, start, chartMetric);
+        if (orders.length === 0 && buckets.every(b => b.value === 0)) {
+            container.innerHTML = `<p class="empty-note">Belum ada data di periode ini.</p>`;
+            return;
+        }
+
+        const totalVal = buckets.reduce((a, b) => a + b.value, 0);
+        const nonZeroCount = buckets.filter(b => b.value !== 0).length || 1;
+        const avgVal = totalVal / nonZeroCount;
+        const peakBucket = buckets.reduce((best, b) => (b.value > best.value ? b : best), buckets[0]);
+        const fmtMetric = (v) => chartMetric === 'jumlah' ? `${Math.round(v).toLocaleString('id-ID')} pesanan` : fmtRupiah(v);
+
         const hasNeg = buckets.some(b => b.value < 0);
         const maxAbs = Math.max(...buckets.map(b => Math.abs(b.value)), 1);
         const barCount = buckets.length;
+        const leftPad = 48;
         const perBarWidth = 30;
-        const svgWidth = Math.max(340, barCount * perBarWidth);
-        const chartH = 130;
-        const topPad = 10;
-        const labelY = topPad + chartH + 16;
-        const svgHeight = labelY + 14;
+        const plotWidth = Math.max(320, barCount * perBarWidth);
+        const svgWidth = leftPad + plotWidth;
+        const chartH = 148;
+        const topPad = 12;
+        const labelY = topPad + chartH + 18;
+        const svgHeight = labelY + 12;
         const baselineY = hasNeg ? topPad + chartH / 2 : topPad + chartH;
-        const barW = Math.max((svgWidth / barCount) - 6, 3);
+        const barW = Math.max((plotWidth / barCount) - 6, 4);
+
+        const gridSteps = hasNeg ? [1, 0.5, 0, -0.5, -1] : [1, 0.5, 0];
+        const gridHtml = gridSteps.map(step => {
+            const y = hasNeg
+                ? baselineY - step * (chartH / 2)
+                : topPad + (1 - step) * chartH;
+            const axisVal = step * maxAbs;
+            const stroke = step === 0 ? 'var(--border-strong)' : 'var(--border)';
+            const dash = step === 0 ? '' : 'stroke-dasharray="3 3"';
+            return `<line x1="${leftPad}" y1="${y.toFixed(1)}" x2="${svgWidth}" y2="${y.toFixed(1)}" stroke="${stroke}" stroke-width="1" ${dash}/>` +
+                   `<text x="${leftPad - 8}" y="${(y + 3).toFixed(1)}" font-size="9.5" fill="var(--muted)" text-anchor="end">${fmtCompactAxis(axisVal)}</text>`;
+        }).join('');
 
         let parts = buckets.map((b, i) => {
-            let x = i * (svgWidth / barCount) + ((svgWidth / barCount) - barW) / 2;
+            let x = leftPad + i * (plotWidth / barCount) + ((plotWidth / barCount) - barW) / 2;
             let barH = maxAbs > 0 ? (Math.abs(b.value) / maxAbs) * (hasNeg ? chartH / 2 : chartH) : 0;
             let y = b.value >= 0 ? baselineY - barH : baselineY;
             let color = chartMetric === 'laba'
                 ? (b.value < 0 ? 'var(--red)' : 'var(--green)')
                 : (chartMetric === 'gmv' ? 'var(--amber)' : (chartMetric === 'jumlah' ? 'var(--navy-2)' : 'var(--blue)'));
             let valLabel = chartMetric === 'jumlah' ? `${b.value} pesanan` : fmtRupiah(b.value);
-            return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(barH, 1).toFixed(1)}" rx="2.5" fill="${color}" opacity="0.88"><title>${b.label}: ${valLabel}</title></rect>` +
-                   `<text x="${(x + barW / 2).toFixed(1)}" y="${labelY}" font-size="9" fill="var(--muted)" text-anchor="middle">${b.label}</text>`;
+            return `<rect class="chart-bar" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(barH, b.value === 0 ? 1 : 2).toFixed(1)}" rx="3" fill="${color}" opacity="${b.value === 0 ? '0.18' : '0.88'}"><title>${b.label}: ${valLabel}</title></rect>` +
+                   `<text x="${(x + barW / 2).toFixed(1)}" y="${labelY}" font-size="9.5" fill="var(--muted)" text-anchor="middle">${b.label}</text>`;
         }).join('');
 
-        let baselineLine = hasNeg ? `<line x1="0" y1="${baselineY}" x2="${svgWidth}" y2="${baselineY}" stroke="var(--border)" stroke-width="1"/>` : '';
+        const kpiHtml = `
+            <div class="chart-kpis">
+                <div><div class="chart-kpi-lbl">Total Periode</div><div class="chart-kpi-val">${fmtMetric(totalVal)}</div></div>
+                <div><div class="chart-kpi-lbl">Rata-Rata Aktif</div><div class="chart-kpi-val">${fmtMetric(avgVal)}</div></div>
+                <div><div class="chart-kpi-lbl">Puncak (${escapeHtml(peakBucket.label)})</div><div class="chart-kpi-val">${fmtMetric(peakBucket.value)}</div></div>
+            </div>`;
 
-        if (orders.length === 0 && buckets.every(b => b.value === 0)) {
-            container.innerHTML = `<p class="empty-note">Belum ada data di periode ini.</p>`;
-            return;
-        }
-
-        container.innerHTML = `<div style="overflow-x:auto;"><svg viewBox="0 0 ${svgWidth} ${svgHeight}" style="width:100%; min-width:${Math.min(svgWidth, 300)}px; height:${svgHeight}px; display:block;">${baselineLine}${parts}</svg></div>`;
+        container.innerHTML = `${kpiHtml}<div style="overflow-x:auto;"><svg viewBox="0 0 ${svgWidth} ${svgHeight}" style="width:100%; min-width:${Math.min(svgWidth, 340)}px; height:${svgHeight}px; display:block;">${gridHtml}${parts}</svg></div>`;
     }
 
     function renderDashboard() {
@@ -2319,21 +2545,24 @@
             hilang: { count: 0, hpp: 0, omset: 0, pendingHpp: 0 }
         };
         const hilangSub = rb.hilang.pendingHpp > 0
-            ? `${(rb.hilang.count/total*100).toFixed(1)}% dari total • HPP belum diganti ${fmtRupiah(rb.hilang.pendingHpp)}`
-            : `${(rb.hilang.count/total*100).toFixed(1)}% dari total • Cair ${fmtRupiah(rb.hilang.omset)}`;
+            ? `HPP belum diganti ${fmtRupiah(rb.hilang.pendingHpp)}`
+            : `Sudah cair ${fmtRupiah(rb.hilang.omset)}`;
         const orderCards = [
-            { lbl: "Total Pesanan", val: total, cls: "navy", sub: "Semua status" },
-            { lbl: "Selesai", val: d.buckets["Selesai"], cls: "green", sub: (d.buckets["Selesai"]/total*100).toFixed(1)+"% dari total" },
-            { lbl: "Diproses / Dikirim", val: d.buckets["Diproses / Lainnya"] + d.buckets["Tanpa Status"], cls: "blue", sub: "Belum sampai / belum selesai" },
-            { lbl: "Dibatalkan", val: rb.batal.count, cls: "red", sub: `${(rb.batal.count/total*100).toFixed(1)}% dari total • GMV batal ${fmtRupiah(rb.batal.gmv)}` },
-            { lbl: "Gagal Kirim", val: rb.gagalKirim.count, cls: "amber", sub: `${(rb.gagalKirim.count/total*100).toFixed(1)}% dari total • HPP berisiko ${fmtRupiah(rb.gagalKirim.hpp)}` },
-            { lbl: "Retur / Pengembalian", val: rb.retur.count, cls: "amber", sub: `${(rb.retur.count/total*100).toFixed(1)}% dari total • HPP terdampak ${fmtRupiah(rb.retur.hpp)}` },
-            { lbl: "Paket Hilang", val: rb.hilang.count, cls: "purple", sub: hilangSub }
+            { lbl: "Total Pesanan", val: total, cls: "navy", pct: "100%", sub: "Semua status" },
+            { lbl: "Selesai", val: d.buckets["Selesai"], cls: "green", pct: (d.buckets["Selesai"]/total*100).toFixed(1)+"%", sub: "Terkirim & selesai" },
+            { lbl: "Diproses / Dikirim", val: d.buckets["Diproses / Lainnya"] + d.buckets["Tanpa Status"], cls: "blue", pct: ((d.buckets["Diproses / Lainnya"] + d.buckets["Tanpa Status"])/total*100).toFixed(1)+"%", sub: "Sedang berjalan" },
+            { lbl: "Dibatalkan", val: rb.batal.count, cls: "red", pct: (rb.batal.count/total*100).toFixed(1)+"%", sub: `GMV batal ${fmtRupiah(rb.batal.gmv)}` },
+            { lbl: "Gagal Kirim", val: rb.gagalKirim.count, cls: "amber", pct: (rb.gagalKirim.count/total*100).toFixed(1)+"%", sub: `HPP berisiko ${fmtRupiah(rb.gagalKirim.hpp)}` },
+            { lbl: "Retur / Pengembalian", val: rb.retur.count, cls: "amber", pct: (rb.retur.count/total*100).toFixed(1)+"%", sub: `HPP terdampak ${fmtRupiah(rb.retur.hpp)}` },
+            { lbl: "Paket Hilang", val: rb.hilang.count, cls: "purple", pct: (rb.hilang.count/total*100).toFixed(1)+"%", sub: hilangSub }
         ];
         document.getElementById('orderStats').innerHTML = orderCards.map(c => `
             <div class="stat-card ${c.cls}">
-                <div class="lbl">${c.lbl}</div>
-                <div class="val">${c.val}</div>
+                <div class="card-top">
+                    <div class="lbl">${c.lbl}</div>
+                    <span class="pct-chip">${c.pct}</span>
+                </div>
+                <div class="val">${c.val.toLocaleString('id-ID')}</div>
                 <div class="sub">${c.sub}</div>
             </div>`).join('');
 
@@ -2341,47 +2570,77 @@
         let totalAdSpend = d.adSpend.shopee + d.adSpend.tiktok;
         let labaBersihFinal = d.totalLaba - totalAdSpend; // Pencairan - HPP - Iklan
         let ratioAds = d.totalOmset > 0 ? (totalAdSpend / d.totalOmset * 100).toFixed(1) : "0.0";
+        let ratioCair = d.totalGMV > 0 ? (d.totalOmset / d.totalGMV * 100).toFixed(1) : "0.0";
+        let marginBersih = d.totalOmset > 0 ? (labaBersihFinal / d.totalOmset * 100).toFixed(1) : "0.0";
 
         const financeCards = [
-            { lbl: "Total Omzet / GMV", val: fmtRupiah(d.totalGMV), cls: "blue", sub: "Nilai transaksi kotor sebelum potongan" },
-            { lbl: "Pencairan", val: fmtRupiah(d.totalOmset), cls: "navy", sub: "Dana yang sudah cair dari platform" },
-            { lbl: "Total HPP (Modal)", val: fmtRupiah(d.totalHPP), cls: "amber", sub: "" },
-            { lbl: "Biaya Iklan", val: fmtRupiah(totalAdSpend), cls: "red", sub: `Shopee ${fmtRupiah(d.adSpend.shopee)} • TikTok ${fmtRupiah(d.adSpend.tiktok)} (${ratioAds}% dari pencairan)` },
-            { lbl: "Pending Pencairan", val: fmtRupiah(d.pendingPencairanHPP), cls: "amber", sub: `${d.pendingPencairanCount} pesanan belum cair — sementara ditampilkan sebesar HPP-nya` },
-            { lbl: "Laba Bersih", val: fmtRupiah(labaBersihFinal), cls: (labaBersihFinal >= 0 ? "green" : "red") + " emph", sub: "Pencairan - HPP - Biaya Iklan" }
+            { lbl: "Total Omzet / GMV", val: fmtRupiah(d.totalGMV), cls: "blue", chip: "", sub: "Nilai transaksi kotor sebelum potongan" },
+            { lbl: "Pencairan", val: fmtRupiah(d.totalOmset), cls: "navy", chip: `${ratioCair}% GMV`, sub: "Dana yang sudah cair dari platform" },
+            { lbl: "Total HPP (Modal)", val: fmtRupiah(d.totalHPP), cls: "amber", chip: "", sub: "Modal produk dari pesanan aktif" },
+            { lbl: "Biaya Iklan", val: fmtRupiah(totalAdSpend), cls: "red", chip: `${ratioAds}%`, sub: `Shopee ${fmtRupiah(d.adSpend.shopee)} • TikTok ${fmtRupiah(d.adSpend.tiktok)}` },
+            { lbl: "Pending Pencairan", val: fmtRupiah(d.pendingPencairanHPP), cls: "amber", chip: `${d.pendingPencairanCount} order`, sub: "Belum cair — ditampilkan sebesar HPP-nya" },
+            { lbl: "Laba Bersih", val: fmtRupiah(labaBersihFinal), cls: (labaBersihFinal >= 0 ? "green" : "red") + " emph", chip: `Margin ${marginBersih}%`, sub: "Pencairan - HPP - Biaya Iklan" }
         ];
         document.getElementById('financeStats').innerHTML = financeCards.map(c => `
             <div class="stat-card ${c.cls}">
-                <div class="lbl">${c.lbl}</div>
+                <div class="card-top">
+                    <div class="lbl">${c.lbl}</div>
+                    ${c.chip ? `<span class="pct-chip">${c.chip}</span>` : ''}
+                </div>
                 <div class="val">${c.val}</div>
                 <div class="sub">${c.sub}</div>
             </div>`).join('');
 
-        // --- Breakdown status (bar) ---
+        // --- Breakdown status (Donut SVG + Progress Bars) ---
         const colors = { "Selesai": "var(--green)", "Dibatalkan": "var(--red)", "Retur / Pengembalian": "var(--amber)", "Paket Hilang": "#7c3aed", "Diproses / Lainnya": "var(--blue)", "Tanpa Status": "#9aa4bf" };
         let barsHtml = "";
+        let donutSegs = "";
+        const r = 48;
+        const circ = 2 * Math.PI * r;
+        let offset = 0;
+
         Object.keys(d.buckets).forEach(k => {
             let count = d.buckets[k];
             if (count === 0) return;
-            let pct = (count / total * 100).toFixed(1);
+            let frac = count / total;
+            let pct = (frac * 100).toFixed(1);
+            let segLen = frac * circ;
+            donutSegs += `<circle cx="66" cy="66" r="${r}" fill="none" stroke="${colors[k]}" stroke-width="16" stroke-dasharray="${segLen.toFixed(2)} ${(circ - segLen).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 66 66)"><title>${k}: ${count} (${pct}%)</title></circle>`;
+            offset += segLen;
             barsHtml += `
             <div class="bar-row">
                 <div class="top"><span>${k}</span><span>${count} (${pct}%)</span></div>
                 <div class="bar-track"><div class="bar-fill" style="width:${pct}%; background:${colors[k]}"></div></div>
             </div>`;
         });
-        document.getElementById('statusBars').innerHTML = barsHtml;
+        document.getElementById('statusBars').innerHTML = `
+            <div class="status-viz">
+                <div class="status-donut-wrap">
+                    <svg viewBox="0 0 132 132" width="132" height="132">
+                        <circle cx="66" cy="66" r="${r}" fill="none" stroke="#f1f3f6" stroke-width="16"/>
+                        ${donutSegs}
+                    </svg>
+                    <div class="status-donut-center">
+                        <div class="status-donut-num">${total.toLocaleString('id-ID')}</div>
+                        <div class="status-donut-lbl">Pesanan</div>
+                    </div>
+                </div>
+                <div class="status-bars-list">${barsHtml}</div>
+            </div>`;
 
         // --- Tabel per platform ---
         const dotColor = { "Shopee": "var(--shopee)", "Tiktok": "var(--tiktok2)" };
         let rowsHtml = Object.keys(d.platform).map(plat => {
             let s = d.platform[plat];
+            let sharePct = (s.orders / total * 100).toFixed(0);
+            let marginPct = s.omset > 0 ? (s.laba / s.omset * 100).toFixed(1) : "0.0";
+            let labaColor = s.laba >= 0 ? 'var(--green)' : 'var(--red)';
             return `<tr>
-                <td><span class="plat-dot" style="background:${dotColor[plat] || '#9aa4bf'}"></span>${plat}</td>
-                <td>${s.orders}</td>
+                <td><span class="plat-dot" style="background:${dotColor[plat] || '#9aa4bf'}"></span><b>${plat}</b></td>
+                <td>${s.orders} <span style="color:var(--muted); font-size:11px;">(${sharePct}%)</span></td>
                 <td>${fmtRupiah(s.omset)}</td>
                 <td>${fmtRupiah(s.hpp)}</td>
-                <td>${fmtRupiah(s.laba)}</td>
+                <td style="color:${labaColor}; font-weight:600;">${fmtRupiah(s.laba)} <span style="color:var(--muted); font-weight:400; font-size:11px;">(${marginPct}%)</span></td>
             </tr>`;
         }).join('');
         document.getElementById('platformTable').innerHTML = `

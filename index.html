@@ -474,6 +474,43 @@
     <div class="main-wrap">
         <main class="container">
 
+            <!-- ===== TOOLBAR FILTER GLOBAL (Periode, Platform, Toko) ===== -->
+            <div id="globalToolbar" style="display:none; margin-bottom:16px;">
+                <div class="toolbar">
+                    <div class="toolbar-filters">
+                        <div class="period-bar">
+                            <select id="periodGranularity" onchange="onGranularityChange()">
+                                <option value="day">Harian</option>
+                                <option value="week">Mingguan</option>
+                                <option value="month" selected>Bulanan</option>
+                                <option value="quarter">Kuartal</option>
+                                <option value="year">Tahunan</option>
+                            </select>
+                            <span class="divider"></span>
+                            <button type="button" class="nav-btn" onclick="shiftPeriod(-1)" aria-label="Periode sebelumnya"><svg class="ic" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
+                            <div class="period-label" id="periodLabel">-</div>
+                            <button type="button" class="nav-btn" onclick="shiftPeriod(1)" aria-label="Periode berikutnya"><svg class="ic" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
+                        </div>
+                        <div class="period-bar">
+                            <select id="platformFilterSelect" onchange="onPlatformFilterChange()">
+                                <option value="all" selected>Semua Platform</option>
+                                <option value="Shopee">Shopee</option>
+                                <option value="Tiktok">TikTok</option>
+                            </select>
+                        </div>
+                        <div class="period-bar">
+                            <select id="tokoFilterSelect" onchange="onTokoFilterChange()">
+                                <option value="all" selected>Semua Toko</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button class="btn-success" onclick="downloadExcel()">
+                        <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        Download Rekap
+                    </button>
+                </div>
+            </div>
+
             <!-- ===== VIEW 1: HOME / RINGKASAN PENJUALAN ===== -->
             <section class="view-pane active" data-view="overview">
                 <div class="view-head">
@@ -493,42 +530,6 @@
 
                 <div id="dashArea">
                     <div class="dash-stack">
-                        <div class="dash-block-toolbar">
-                            <div class="toolbar">
-                                <div class="toolbar-filters">
-                                    <div class="period-bar">
-                                        <select id="periodGranularity" onchange="onGranularityChange()">
-                                            <option value="day">Harian</option>
-                                            <option value="week">Mingguan</option>
-                                            <option value="month" selected>Bulanan</option>
-                                            <option value="quarter">Kuartal</option>
-                                            <option value="year">Tahunan</option>
-                                        </select>
-                                        <span class="divider"></span>
-                                        <button type="button" class="nav-btn" onclick="shiftPeriod(-1)" aria-label="Periode sebelumnya"><svg class="ic" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
-                                        <div class="period-label" id="periodLabel">-</div>
-                                        <button type="button" class="nav-btn" onclick="shiftPeriod(1)" aria-label="Periode berikutnya"><svg class="ic" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
-                                    </div>
-                                    <div class="period-bar">
-                                        <select id="platformFilterSelect" onchange="onPlatformFilterChange()">
-                                            <option value="all" selected>Semua Platform</option>
-                                            <option value="Shopee">Shopee</option>
-                                            <option value="Tiktok">TikTok</option>
-                                        </select>
-                                    </div>
-                                    <div class="period-bar">
-                                        <select id="tokoFilterSelect" onchange="onTokoFilterChange()">
-                                            <option value="all" selected>Semua Toko</option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <button class="btn-success" onclick="downloadExcel()">
-                                    <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                                    Download Rekap
-                                </button>
-                            </div>
-                        </div>
-
                         <div class="dash-block-finance">
                             <div class="section-title">Ringkasan Keuangan &amp; Estimasi</div>
                             <div class="stat-grid" id="financeStats"></div>
@@ -676,7 +677,13 @@
                 </div>
                 <div class="stat-grid" id="penarikanSummaryStats" style="grid-template-columns:repeat(3,minmax(0,1fr)); margin-bottom:14px;"></div>
                 <div class="subview-card" id="penarikanDetails">
-                    <p class="note" style="margin:0 0 14px;">Catatan: Penarikan dana ke rekening bank bersifat pindah saldo (tidak mengubah omzet/laba), dan tidak lagi masuk ke daftar Anomali Data.</p>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+                        <p class="note" style="margin:0;">Penarikan dana ke rekening bank bersifat pindah saldo (tidak mengubah omzet/laba), dan tidak masuk ke Anomali Data.</p>
+                        <label style="display:inline-flex; align-items:center; gap:7px; margin:0; font-size:12.5px; font-weight:500; color:var(--text-2); cursor:pointer;">
+                            <input type="checkbox" id="penarikanAllTimeToggle" onchange="renderPenarikanList()" style="width:15px; height:15px;">
+                            Tampilkan semua periode
+                        </label>
+                    </div>
                     <div class="table-wrapper">
                         <table id="penarikanTable">
                             <thead><tr><th>Tanggal</th><th>Platform</th><th>Referensi / Rekening</th><th>Keterangan</th><th>Status</th><th>Nominal</th></tr></thead>
@@ -882,7 +889,18 @@
         else sb.classList.toggle('menu-open');
     }
 
+    let activeViewName = 'overview';
+
+    function updateGlobalToolbarVisibility() {
+        const gt = document.getElementById('globalToolbar');
+        if (!gt) return;
+        const hasAnyData = allOrders.length > 0 || allWithdrawals.length > 0;
+        const hideOnViews = activeViewName === 'upload' || activeViewName === 'hpp';
+        gt.style.display = (hasAnyData && !hideOnViews) ? 'block' : 'none';
+    }
+
     function switchView(viewName) {
+        activeViewName = viewName;
         document.querySelectorAll('.view-pane').forEach(p => {
             p.classList.toggle('active', p.getAttribute('data-view') === viewName);
         });
@@ -892,6 +910,7 @@
         document.querySelectorAll('.mq-btn[data-mq]').forEach(btn => {
             btn.classList.toggle('active', btn.getAttribute('data-mq') === viewName);
         });
+        updateGlobalToolbarVisibility();
         toggleMobileMenu(false);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -1710,42 +1729,50 @@
         return `${day}/${month}/${year}`;
     }
 
-    // MEMBACA EXCEL SEBAGAI ARRAY MENTAH
-    function readExcelRaw(file) {
+    // MEMBACA EXCEL SEBAGAI ARRAY MENTAH (semua sheet, untuk file multi-tab seperti TikTok Settlement .xlsx)
+    function extractSheetRows(ws) {
+        let maxRow = 0, maxCol = 0;
+        for (let cellAddress in ws) {
+            if (cellAddress[0] === '!') continue;
+            let decoded = XLSX.utils.decode_cell(cellAddress);
+            if (decoded.r > maxRow) maxRow = decoded.r;
+            if (decoded.c > maxCol) maxCol = decoded.c;
+        }
+        ws['!ref'] = XLSX.utils.encode_range({s: {c:0, r:0}, e: {c:maxCol, r:maxRow}});
+
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false });
+        const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+        for (let R = range.s.r; R <= range.e.r; R++) {
+            for (let C = range.s.c; C <= range.e.c; C++) {
+                const addr = XLSX.utils.encode_cell({ r: R, c: C });
+                const cell = ws[addr];
+                if (cell && cell.t === 'n' && Math.abs(cell.v) > 9007199254740991) {
+                    if (!rows[R]) rows[R] = [];
+                    rows[R][C] = cell.w || String(cell.v);
+                }
+            }
+        }
+        return rows;
+    }
+
+    function readExcelAllSheetsRaw(file) {
         return new Promise((resolve) => {
             const reader = new FileReader();
             reader.onload = (e) => {
                 const data = new Uint8Array(e.target.result);
                 const workbook = XLSX.read(data, { type: 'array', cellText: true, cellDates: false });
-                const ws = workbook.Sheets[workbook.SheetNames[0]];
-
-                // --- JURUS BYPASS BUG DIMENSI TIKTOK ---
-                let maxRow = 0, maxCol = 0;
-                for (let cellAddress in ws) {
-                    if (cellAddress[0] === '!') continue;
-                    let decoded = XLSX.utils.decode_cell(cellAddress);
-                    if (decoded.r > maxRow) maxRow = decoded.r;
-                    if (decoded.c > maxCol) maxCol = decoded.c;
-                }
-                ws['!ref'] = XLSX.utils.encode_range({s: {c:0, r:0}, e: {c:maxCol, r:maxRow}});
-                // ----------------------------------------
-
-                const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false });
-                
-                const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
-                for (let R = range.s.r; R <= range.e.r; R++) {
-                    for (let C = range.s.c; C <= range.e.c; C++) {
-                        const addr = XLSX.utils.encode_cell({ r: R, c: C });
-                        const cell = ws[addr];
-                        if (cell && cell.t === 'n' && Math.abs(cell.v) > 9007199254740991) {
-                            rows[R][C] = cell.w || String(cell.v);
-                        }
-                    }
-                }
-                resolve(rows);
+                const sheets = workbook.SheetNames.map(name => ({
+                    name: name,
+                    rows: extractSheetRows(workbook.Sheets[name])
+                }));
+                resolve(sheets);
             };
             reader.readAsArrayBuffer(file);
         });
+    }
+
+    function readExcelRaw(file) {
+        return readExcelAllSheetsRaw(file).then(sheets => (sheets[0] ? sheets[0].rows : []));
     }
 
     // MEMBACA EXCEL SEBAGAI OBJECT
@@ -1815,10 +1842,74 @@
             const row = rawArray[i];
             if (!row || row.length === 0) continue;
 
+            const cellsLow = row.map(c => String(c || "").trim().toLowerCase());
+            const c0 = cellsLow[0] || "";
+            const c1 = cellsLow[1] || "";
+
+            // Deteksi header tabel riwayat dompet TikTok — berlaku baik di bagian bawah CSV maupun di sheet terpisah!
+            const hasLedgerType = cellsLow.some(h => h === "jenis transaksi" || h === "transaction type" || h === "type");
+            const hasLedgerRef = cellsLow.some(h => h.includes("id referensi") || h.includes("reference id"));
+            const hasLedgerTotal = cellsLow.some(h => h === "total" || h === "amount" || h === "jumlah");
+            if (hasLedgerType && hasLedgerRef && hasLedgerTotal) {
+                inTikTokLedger = true;
+                inTikTokSkip = false;
+                ledgerCols = { jenis: -1, ref: -1, date: -1, total: -1, status: -1, acc: -1 };
+                for (let j = 0; j < cellsLow.length; j++) {
+                    let h = cellsLow[j];
+                    if (h === "jenis transaksi" || h === "transaction type" || h === "type") ledgerCols.jenis = j;
+                    else if (h.includes("id referensi") || h.includes("reference")) ledgerCols.ref = j;
+                    else if (h.includes("waktu keberhasilan") || h.includes("success time") || h.includes("waktu permintaan") || h.includes("request time") || h.includes("time")) {
+                        if (ledgerCols.date === -1 || h.includes("keberhasilan") || h.includes("success")) ledgerCols.date = j;
+                    }
+                    else if (h === "total" || h === "amount" || h === "jumlah") ledgerCols.total = j;
+                    else if (h === "status") ledgerCols.status = j;
+                    else if (h.includes("rekening") || h.includes("bank") || h.includes("account")) ledgerCols.acc = j;
+                }
+                continue;
+            }
+
+            // Deteksi bagian kamus / ringkasan bawah file TikTok (supaya angka ringkasan tidak masuk unclassified)
+            if (c0.includes("penjelasan tentang biaya") || c0.includes("berbagai jenis penyesuaian") || c0.includes("informasi pendukung tambahan") ||
+                (!c0 && (c1 === "periode" || c1 === "period"))) {
+                inTikTokSkip = true;
+                inTikTokLedger = false;
+                continue;
+            }
+
+            if (inTikTokLedger) {
+                const jenis = ledgerCols.jenis !== -1 ? String(row[ledgerCols.jenis] || "").trim() : "";
+                const jenisLow = jenis.toLowerCase();
+                if (!jenis) continue;
+                if (isWithdrawalDescription(jenisLow)) {
+                    const refId = ledgerCols.ref !== -1 ? String(row[ledgerCols.ref] || "").trim() : "";
+                    const dateStr = ledgerCols.date !== -1 ? String(row[ledgerCols.date] || "").trim() : "";
+                    const totalVal = ledgerCols.total !== -1 ? parseIDR(row[ledgerCols.total]) : NaN;
+                    const st = ledgerCols.status !== -1 ? String(row[ledgerCols.status] || "").trim() : "";
+                    const acc = ledgerCols.acc !== -1 ? String(row[ledgerCols.acc] || "").trim() : "";
+                    if (!isNaN(totalVal) && totalVal !== 0) {
+                        const amount = Math.abs(totalVal);
+                        const ts = parseDateCustom(dateStr);
+                        withdrawals.push({
+                            key: `Tiktok_${refId || ts}_${amount}`,
+                            platform: "Tiktok",
+                            refId: refId,
+                            account: acc,
+                            description: jenis,
+                            status: st || "Transferred",
+                            amount: amount,
+                            timestamp: ts
+                        });
+                    }
+                }
+                continue;
+            }
+
+            if (inTikTokSkip) continue;
+
             if (!headerFound) {
                 // PENCARIAN KOLOM SUPER FLEKSIBEL
                 for (let j = 0; j < row.length; j++) {
-                    let cellStr = String(row[j]).trim().toLowerCase();
+                    let cellStr = cellsLow[j];
 
                     if (cellStr.includes("no. pesanan") || cellStr.includes("order/adjustment id") || cellStr.includes("id pesanan/penyesuaian") || cellStr === "order id") {
                         noPesIdx = j;
@@ -1850,66 +1941,6 @@
                 }
                 if (noPesIdx !== -1 && jumlahIdx !== -1) headerFound = true;
             } else {
-                const c0 = String(row[0] || "").trim().toLowerCase();
-                const c1 = String(row[1] || "").trim().toLowerCase();
-                const c2 = String(row[2] || "").trim().toLowerCase();
-
-                // Deteksi header tabel riwayat dompet TikTok di bagian bawah file
-                if (c0 === "jenis transaksi" && (c1.includes("id referensi") || c1.includes("reference id")) && c2.includes("waktu")) {
-                    inTikTokLedger = true;
-                    inTikTokSkip = false;
-                    ledgerCols = { jenis: -1, ref: -1, date: -1, total: -1, status: -1, acc: -1 };
-                    for (let j = 0; j < row.length; j++) {
-                        let h = String(row[j] || "").trim().toLowerCase();
-                        if (h === "jenis transaksi" || h === "type") ledgerCols.jenis = j;
-                        else if (h.includes("id referensi") || h.includes("reference")) ledgerCols.ref = j;
-                        else if (h.includes("waktu keberhasilan") || h.includes("waktu permintaan") || h.includes("time")) {
-                            if (ledgerCols.date === -1 || h.includes("keberhasilan")) ledgerCols.date = j;
-                        }
-                        else if (h === "total" || h === "amount") ledgerCols.total = j;
-                        else if (h === "status") ledgerCols.status = j;
-                        else if (h.includes("rekening") || h.includes("bank") || h.includes("account")) ledgerCols.acc = j;
-                    }
-                    continue;
-                }
-
-                // Deteksi bagian kamus / ringkasan bawah file TikTok (supaya angka ringkasan tidak masuk unclassified)
-                if (c0.includes("penjelasan tentang biaya") || c0.includes("berbagai jenis penyesuaian") || c0.includes("informasi pendukung tambahan") ||
-                    (!c0 && (c1 === "periode" || c1 === "period"))) {
-                    inTikTokSkip = true;
-                    inTikTokLedger = false;
-                    continue;
-                }
-
-                if (inTikTokLedger) {
-                    const jenis = ledgerCols.jenis !== -1 ? String(row[ledgerCols.jenis] || "").trim() : "";
-                    const jenisLow = jenis.toLowerCase();
-                    if (!jenis) continue;
-                    if (isWithdrawalDescription(jenisLow)) {
-                        const refId = ledgerCols.ref !== -1 ? String(row[ledgerCols.ref] || "").trim() : "";
-                        const dateStr = ledgerCols.date !== -1 ? String(row[ledgerCols.date] || "").trim() : "";
-                        const totalVal = ledgerCols.total !== -1 ? parseIDR(row[ledgerCols.total]) : NaN;
-                        const st = ledgerCols.status !== -1 ? String(row[ledgerCols.status] || "").trim() : "";
-                        const acc = ledgerCols.acc !== -1 ? String(row[ledgerCols.acc] || "").trim() : "";
-                        if (!isNaN(totalVal) && totalVal !== 0) {
-                            const amount = Math.abs(totalVal);
-                            const ts = parseDateCustom(dateStr);
-                            withdrawals.push({
-                                key: `Tiktok_${refId || ts}_${amount}`,
-                                platform: "Tiktok",
-                                refId: refId,
-                                account: acc,
-                                description: jenis,
-                                status: st || "Transferred",
-                                amount: amount,
-                                timestamp: ts
-                            });
-                        }
-                    }
-                    continue;
-                }
-
-                if (inTikTokSkip) continue;
 
                 let noPes = cleanID(row[noPesIdx]);
                 let val = parseIDR(row[jumlahIdx]);
@@ -1985,20 +2016,20 @@
         let unclassifiedAll = [];
         let withdrawalsAll = [];
         for (let i = 0; i < files.length; i++) {
-            let rawData = await readExcelRaw(files[i]);
-            let { map: fileMap, adSpend, adSpendEntries, unclassified, withdrawals } = extractSaldo(rawData);
-            adSpendTotal.shopee += adSpend.shopee;
-            adSpendTotal.tiktok += adSpend.tiktok;
-            adSpendEntriesAll = adSpendEntriesAll.concat(adSpendEntries);
-            unclassifiedAll = unclassifiedAll.concat(unclassified);
-            withdrawalsAll = withdrawalsAll.concat(withdrawals || []);
-            // TIMPA per order antar file (bukan dijumlahkan) — kalau order yang sama muncul di lebih
-            // dari 1 file (misal file yang sama diupload 2x, atau rentang tanggal file overlap),
-            // file yang diproses BELAKANGAN yang menang. Ini yang mencegah dobel hitung pencairan.
-            // (Di DALAM 1 file, baris-baris untuk order yang sama tetap dijumlahkan di extractSaldo —
-            // itu memang perlu, karena 1 order kadang punya beberapa baris: harga produk, ongkir, biaya admin, dst.)
-            for (let key in fileMap) {
-                masterMap[key] = fileMap[key];
+            let sheets = await readExcelAllSheetsRaw(files[i]);
+            for (let s = 0; s < sheets.length; s++) {
+                let { map: fileMap, adSpend, adSpendEntries, unclassified, withdrawals } = extractSaldo(sheets[s].rows);
+                adSpendTotal.shopee += adSpend.shopee;
+                adSpendTotal.tiktok += adSpend.tiktok;
+                adSpendEntriesAll = adSpendEntriesAll.concat(adSpendEntries);
+                unclassifiedAll = unclassifiedAll.concat(unclassified);
+                withdrawalsAll = withdrawalsAll.concat(withdrawals || []);
+                // TIMPA per order antar file/sheet (bukan dijumlahkan) — kalau order yang sama muncul di lebih
+                // dari 1 file (misal file yang sama diupload 2x, atau rentang tanggal file overlap),
+                // file yang diproses BELAKANGAN yang menang. Ini yang mencegah dobel hitung pencairan.
+                for (let key in fileMap) {
+                    masterMap[key] = fileMap[key];
+                }
             }
         }
         return { orderMap: masterMap, adSpend: adSpendTotal, adSpendEntries: adSpendEntriesAll, unclassified: unclassifiedAll, withdrawals: withdrawalsAll };
@@ -2080,6 +2111,8 @@
         document.getElementById('uploadDetails').open = true;
         dashboardData = null;
         renderPendingList();
+        renderPenarikanList();
+        updateGlobalToolbarVisibility();
         updateNavBadges();
         queueSyncToCloud(); // push status kosong ini ke cloud juga, biar device lain ikut ke-reset
     }
@@ -2440,6 +2473,9 @@
         const tiktokTotal = periodList.filter(w => w.platform === 'Tiktok').reduce((a, w) => a + (Number(w.amount) || 0), 0);
         const selisih = periodOmset - totalPeriod;
 
+        const showAllPeriods = !!document.getElementById('penarikanAllTimeToggle')?.checked;
+        const rowsToShow = showAllPeriods ? list : periodList;
+
         info.innerText = list.length > 0
             ? `— ${periodList.length} penarikan pada periode aktif (${list.length} total)`
             : '— belum ada riwayat penarikan';
@@ -2456,12 +2492,15 @@
                 <div class="sub">${c.sub}</div>
             </div>`).join('');
 
-        if (list.length === 0) {
-            body.innerHTML = `<tr><td colspan="6" class="empty-note">Belum ada transaksi penarikan dana yang terbaca dari file pencairan.</td></tr>`;
+        if (rowsToShow.length === 0) {
+            const emptyText = list.length > 0
+                ? 'Tidak ada penarikan dana pada periode ini. Centang "Tampilkan semua periode" untuk melihat seluruh riwayat.'
+                : 'Belum ada transaksi penarikan dana yang terbaca dari file pencairan.';
+            body.innerHTML = `<tr><td colspan="6" class="empty-note">${emptyText}</td></tr>`;
             return;
         }
 
-        const sorted = [...list].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        const sorted = [...rowsToShow].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
         body.innerHTML = sorted.map(w => {
             let d = new Date(w.timestamp);
             let tgl = w.timestamp ? `${d.getDate()} ${bulan[d.getMonth()]} ${d.getFullYear()}` : "-";
@@ -2592,6 +2631,7 @@
         document.getElementById('btnDownload').style.display = "inline-flex";
         document.getElementById('uploadDetails').open = false;
         document.getElementById('uploadSummaryInfo').innerText = `— ${allOrders.length} pesanan tersimpan`;
+        updateGlobalToolbarVisibility();
         updateNavBadges();
     }
 
@@ -2609,6 +2649,7 @@
             renderHilangList();
             renderPenarikanList();
             renderPendingList();
+            updateGlobalToolbarVisibility();
             updateNavBadges();
             return;
         }

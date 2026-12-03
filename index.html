@@ -423,6 +423,11 @@
                     <span class="nav-lbl">Paket Hilang</span>
                     <span class="nav-badge purple" id="navBadgeHilang" style="display:none;">0</span>
                 </button>
+                <button type="button" class="nav-item" data-target="penarikan" onclick="switchView('penarikan')">
+                    <svg class="ic" viewBox="0 0 24 24"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                    <span class="nav-lbl">Penarikan Dana</span>
+                    <span class="nav-badge" id="navBadgePenarikan" style="display:none;">0</span>
+                </button>
                 <button type="button" class="nav-item" data-target="nosku" onclick="switchView('nosku')">
                     <svg class="ic" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                     <span class="nav-lbl">Tanpa SKU</span>
@@ -554,6 +559,14 @@
                                     <table class="dash-table" id="platformTable"></table>
                                 </div>
                             </div>
+
+                            <div class="panel" id="affiliatePanel" style="margin-top:12px;">
+                                <div class="panel-head">
+                                    <div class="panel-title">Komisi Affiliate &amp; Kreator (TikTok)</div>
+                                    <span class="summary-info" id="affiliateSummaryInfo"></span>
+                                </div>
+                                <div id="affiliateContent"></div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -642,6 +655,27 @@
                         <table id="hilangTable">
                             <thead><tr><th>No. Pesanan</th><th>No. Resi</th><th>Tanggal</th><th>Platform</th><th>Modal (HPP)</th><th>Penggantian (Omset)</th><th>Sudah Diganti</th></tr></thead>
                             <tbody id="hilangTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===== VIEW 4B: PENARIKAN DANA ===== -->
+            <section class="view-pane" data-view="penarikan">
+                <div class="view-head">
+                    <div>
+                        <h1>Penarikan Dana</h1>
+                        <p>Rekap penarikan saldo ke rekening bank yang terbaca dari file pencairan Shopee &amp; TikTok.</p>
+                    </div>
+                    <span class="summary-info" id="penarikanSummaryInfo"></span>
+                </div>
+                <div class="stat-grid" id="penarikanSummaryStats" style="grid-template-columns:repeat(3,minmax(0,1fr)); margin-bottom:14px;"></div>
+                <div class="subview-card" id="penarikanDetails">
+                    <p class="note" style="margin:0 0 14px;">Catatan: Penarikan dana ke rekening bank bersifat pindah saldo (tidak mengubah omzet/laba), dan tidak lagi masuk ke daftar Anomali Data.</p>
+                    <div class="table-wrapper">
+                        <table id="penarikanTable">
+                            <thead><tr><th>Tanggal</th><th>Platform</th><th>Referensi / Rekening</th><th>Keterangan</th><th>Status</th><th>Nominal</th></tr></thead>
+                            <tbody id="penarikanTableBody"></tbody>
                         </table>
                     </div>
                 </div>
@@ -787,6 +821,7 @@
     let dashboardData = null;
     let allOrders = [];          // order-level data (untuk filter periode)
     let allAdSpendEntries = [];  // transaksi biaya iklan bertanggal (untuk filter periode)
+    let allWithdrawals = [];     // riwayat penarikan dana ke rekening bank
     let itemsTanpaSKU = [];      // item pesanan yang SKU-nya kosong (transparansi)
     let ordersTanpaStatus = [];  // pesanan yang status-nya kosong/tidak terklasifikasi (anomali)
     let returList = [];          // pesanan berstatus Retur/Pengembalian & Gagal Kirim
@@ -844,6 +879,7 @@
         setBadge('navBadgeRetur', unconfirmedRetur);
         setBadge('mqBadgeRetur', unconfirmedRetur);
         setBadge('navBadgeHilang', pendingHilang);
+        setBadge('navBadgePenarikan', allWithdrawals.length);
         setBadge('navBadgeNoSku', itemsTanpaSKU.length);
         setBadge('navBadgeAnomali', ordersTanpaStatus.length + visibleUnclassifiedCount);
 
@@ -996,6 +1032,7 @@
             totalOmset: 0, totalGMV: 0, totalHPP: 0, totalLaba: 0,
             pendingPencairanHPP: 0, pendingPencairanCount: 0, cairCount: 0,
             estimasiBelumCair: 0, estimasiPendingCount: 0, estimasiPendingGmv: 0, hasPayoutSample: false,
+            totalAffiliateFee: 0, affiliateOrderCount: 0, affiliateGmv: 0, creators: {},
             platform: {},
             adSpend: { shopee: 0, tiktok: 0 },
             reasonBreakdown: {
@@ -1057,6 +1094,19 @@
             d.platform[plat].omset += o.omset;
             d.platform[plat].hpp += o.hpp;
             if (o.labaKnown) d.platform[plat].laba += o.laba;
+
+            const affFee = Number(o.affiliateFee) || 0;
+            const handle = String(o.creatorHandle || "").trim();
+            if (affFee > 0 || handle) {
+                d.totalAffiliateFee += affFee;
+                d.affiliateOrderCount++;
+                d.affiliateGmv += o.gmv || 0;
+                const creatorKey = handle ? `@${handle.replace(/^@/, '')}` : '(Tanpa Handle)';
+                if (!d.creators[creatorKey]) d.creators[creatorKey] = { orders: 0, gmv: 0, fee: 0 };
+                d.creators[creatorKey].orders++;
+                d.creators[creatorKey].gmv += o.gmv || 0;
+                d.creators[creatorKey].fee += affFee;
+            }
         });
         adEntries.forEach(e => { d.adSpend[e.platform] += e.amount; });
         return d;
@@ -1121,6 +1171,7 @@
         document.getElementById('periodLabel').innerText = formatPeriodLabel(periodState.granularity, periodState.refDate);
         renderDashboard();
         renderSalesChart(ordersF, periodState.granularity, start, end);
+        renderPenarikanList();
     }
 
     function onPlatformFilterChange() {
@@ -1680,11 +1731,17 @@
         let map = {};
         let adSpend = { shopee: 0, tiktok: 0 };
         let adSpendEntries = [];
-        let unclassified = []; // transaksi yang bukan order & bukan biaya iklan (perlu ditelusuri manual)
-        if (!rawArray) return { map, adSpend, adSpendEntries, unclassified };
+        let unclassified = []; // transaksi yang bukan order, bukan iklan, dan bukan penarikan
+        let withdrawals = [];  // riwayat penarikan dana ke rekening bank
+        if (!rawArray) return { map, adSpend, adSpendEntries, unclassified, withdrawals };
 
         let headerFound = false;
-        let noPesIdx = -1, jumlahIdx = -1, dateIdx = -1, descIdxPrimary = -1, descIdxFallback = -1;
+        let isTikTokFile = false;
+        let inTikTokSkip = false;
+        let inTikTokLedger = false;
+        let ledgerCols = { jenis: -1, ref: -1, date: -1, total: -1, status: -1, acc: -1 };
+        let noPesIdx = -1, jumlahIdx = -1, dateIdx = -1, descIdxPrimary = -1, descIdxFallback = -1, statusIdx = -1;
+        let affiliateIdxs = [];
 
         for (let i = 0; i < rawArray.length; i++) {
             const row = rawArray[i];
@@ -1694,12 +1751,12 @@
                 // PENCARIAN KOLOM SUPER FLEKSIBEL
                 for (let j = 0; j < row.length; j++) {
                     let cellStr = String(row[j]).trim().toLowerCase();
-                    
+
                     if (cellStr.includes("no. pesanan") || cellStr.includes("order/adjustment id") || cellStr.includes("id pesanan/penyesuaian") || cellStr === "order id") {
                         noPesIdx = j;
+                        if (cellStr.includes("id pesanan/penyesuaian") || cellStr.includes("order/adjustment id")) isTikTokFile = true;
                     }
                     if (cellStr === "jumlah" || cellStr === "nominal" || cellStr.includes("total settlement amount") || cellStr.includes("jumlah penyelesaian") || cellStr.includes("settlement amount")) {
-                        // Hindari salah tangkap total revenue
                         if (!cellStr.includes("revenue") && !cellStr.includes("refund")) {
                             jumlahIdx = j;
                         }
@@ -1707,22 +1764,88 @@
                     if (cellStr.includes("waktu transaksi") || cellStr.includes("tanggal transaksi") || cellStr.includes("order created time") || cellStr.includes("waktu pesanan dibuat") || cellStr.includes("waktu pembayaran") || cellStr.includes("waktu pemesanan")) {
                         dateIdx = j;
                     }
-                    // Prioritas 1: kolom deskripsi/teks bebas (paling akurat isi keterangannya)
                     if (cellStr.includes("deskripsi") || cellStr.includes("description") || cellStr.includes("catatan") || cellStr.includes("remark")) {
                         descIdxPrimary = j;
                     }
-                    // Prioritas 2 (fallback): kolom jenis/tipe transaksi — kadang cuma berisi arah (masuk/keluar), 
-                    // jadi cuma dipakai kalau kolom deskripsi beneran nggak ketemu
                     if (cellStr.includes("keterangan") || cellStr.includes("jenis transaksi") || cellStr.includes("tipe transaksi") || cellStr.includes("nama transaksi")) {
                         descIdxFallback = j;
+                    }
+                    if (cellStr === "status") {
+                        statusIdx = j;
+                    }
+                    if (cellStr.includes("komisi afiliasi") || cellStr.includes("komisi mitra afiliasi") || cellStr.includes("komisi iklan toko afiliasi") ||
+                        cellStr.includes("deposit komisi afiliasi") || cellStr.includes("pengembalian dana komisi afiliasi") ||
+                        cellStr.includes("komisi iklan toko mitra afiliasi") || cellStr.includes("affiliate commission") ||
+                        cellStr.includes("affiliate partner commission") || cellStr.includes("affiliate shop ads commission")) {
+                        affiliateIdxs.push(j);
                     }
                 }
                 if (noPesIdx !== -1 && jumlahIdx !== -1) headerFound = true;
             } else {
+                const c0 = String(row[0] || "").trim().toLowerCase();
+                const c1 = String(row[1] || "").trim().toLowerCase();
+                const c2 = String(row[2] || "").trim().toLowerCase();
+
+                // Deteksi header tabel riwayat dompet TikTok di bagian bawah file
+                if (c0 === "jenis transaksi" && (c1.includes("id referensi") || c1.includes("reference id")) && c2.includes("waktu")) {
+                    inTikTokLedger = true;
+                    inTikTokSkip = false;
+                    ledgerCols = { jenis: -1, ref: -1, date: -1, total: -1, status: -1, acc: -1 };
+                    for (let j = 0; j < row.length; j++) {
+                        let h = String(row[j] || "").trim().toLowerCase();
+                        if (h === "jenis transaksi" || h === "type") ledgerCols.jenis = j;
+                        else if (h.includes("id referensi") || h.includes("reference")) ledgerCols.ref = j;
+                        else if (h.includes("waktu keberhasilan") || h.includes("waktu permintaan") || h.includes("time")) {
+                            if (ledgerCols.date === -1 || h.includes("keberhasilan")) ledgerCols.date = j;
+                        }
+                        else if (h === "total" || h === "amount") ledgerCols.total = j;
+                        else if (h === "status") ledgerCols.status = j;
+                        else if (h.includes("rekening") || h.includes("bank") || h.includes("account")) ledgerCols.acc = j;
+                    }
+                    continue;
+                }
+
+                // Deteksi bagian kamus / ringkasan bawah file TikTok (supaya angka ringkasan tidak masuk unclassified)
+                if (c0.includes("penjelasan tentang biaya") || c0.includes("berbagai jenis penyesuaian") || c0.includes("informasi pendukung tambahan") ||
+                    (!c0 && (c1 === "periode" || c1 === "period"))) {
+                    inTikTokSkip = true;
+                    inTikTokLedger = false;
+                    continue;
+                }
+
+                if (inTikTokLedger) {
+                    const jenis = ledgerCols.jenis !== -1 ? String(row[ledgerCols.jenis] || "").trim() : "";
+                    const jenisLow = jenis.toLowerCase();
+                    if (!jenis) continue;
+                    if (isWithdrawalDescription(jenisLow)) {
+                        const refId = ledgerCols.ref !== -1 ? String(row[ledgerCols.ref] || "").trim() : "";
+                        const dateStr = ledgerCols.date !== -1 ? String(row[ledgerCols.date] || "").trim() : "";
+                        const totalVal = ledgerCols.total !== -1 ? parseIDR(row[ledgerCols.total]) : NaN;
+                        const st = ledgerCols.status !== -1 ? String(row[ledgerCols.status] || "").trim() : "";
+                        const acc = ledgerCols.acc !== -1 ? String(row[ledgerCols.acc] || "").trim() : "";
+                        if (!isNaN(totalVal) && totalVal !== 0) {
+                            const amount = Math.abs(totalVal);
+                            const ts = parseDateCustom(dateStr);
+                            withdrawals.push({
+                                key: `Tiktok_${refId || ts}_${amount}`,
+                                platform: "Tiktok",
+                                refId: refId,
+                                account: acc,
+                                description: jenis,
+                                status: st || "Transferred",
+                                amount: amount,
+                                timestamp: ts
+                            });
+                        }
+                    }
+                    continue;
+                }
+
+                if (inTikTokSkip) continue;
+
                 let noPes = cleanID(row[noPesIdx]);
                 let val = parseIDR(row[jumlahIdx]);
                 let dateVal = dateIdx !== -1 ? String(row[dateIdx]).trim() : "";
-                
                 if (isNaN(val)) val = undefined;
 
                 // Baris biaya iklan & penarikan dana (bukan baris order) — dikenali dari kolom deskripsi/jenis transaksi
@@ -1740,20 +1863,51 @@
                     let amount = Math.abs(val || 0);
                     adSpend[adPlatform] += amount;
                     adSpendEntries.push({ platform: adPlatform, amount: amount, timestamp: parseDateCustom(dateVal) });
+                    continue;
                 }
 
                 let isWithdrawal = isWithdrawalDescription(descCombinedLower);
+                if (isWithdrawal && val !== undefined && val !== 0) {
+                    let amount = Math.abs(val);
+                    let ts = parseDateCustom(dateVal);
+                    let st = statusIdx !== -1 ? String(row[statusIdx] || "").trim() : "";
+                    let plat = isTikTokFile ? "Tiktok" : "Shopee";
+                    withdrawals.push({
+                        key: `${plat}_${noPes || ts}_${amount}`,
+                        platform: plat,
+                        refId: noPes || "",
+                        account: "",
+                        description: desc || "Penarikan Dana",
+                        status: st || "Selesai",
+                        amount: amount,
+                        timestamp: ts
+                    });
+                    continue;
+                }
+
                 if (noPes) {
-                    if (!map[noPes]) map[noPes] = { omset: val, date: dateVal };
-                    else if (val !== undefined) map[noPes].omset = (map[noPes].omset !== undefined ? map[noPes].omset : 0) + val;
-                } else if (!adPlatform && !isWithdrawal && val !== undefined && val !== 0) {
+                    let rowAffiliateSum = 0;
+                    for (let a = 0; a < affiliateIdxs.length; a++) {
+                        let av = parseIDR(row[affiliateIdxs[a]]);
+                        if (!isNaN(av)) rowAffiliateSum += av;
+                    }
+                    // Komisi affiliate di Settlement bernilai negatif (potongan), simpan sebagai nominal positif biaya
+                    let rowAffiliateFee = rowAffiliateSum !== 0 ? -rowAffiliateSum : 0;
+
+                    if (!map[noPes]) {
+                        map[noPes] = { omset: val, date: dateVal, affiliateFee: rowAffiliateFee };
+                    } else {
+                        if (val !== undefined) map[noPes].omset = (map[noPes].omset !== undefined ? map[noPes].omset : 0) + val;
+                        map[noPes].affiliateFee = (map[noPes].affiliateFee || 0) + rowAffiliateFee;
+                    }
+                } else if (val !== undefined && val !== 0) {
                     // Baris ini punya nominal, tapi TIDAK ada No. Pesanan, bukan iklan, dan bukan penarikan dana —
                     // kemungkinan refund, penalti, biaya lain, atau transaksi baru yang belum dikenali sistem.
                     unclassified.push({ description: desc || "(tanpa keterangan)", amount: val, timestamp: parseDateCustom(dateVal) });
                 }
             }
         }
-        return { map, adSpend, adSpendEntries, unclassified };
+        return { map, adSpend, adSpendEntries, unclassified, withdrawals };
     }
 
     async function getCombinedSaldo(files) {
@@ -1761,13 +1915,15 @@
         let adSpendTotal = { shopee: 0, tiktok: 0 };
         let adSpendEntriesAll = [];
         let unclassifiedAll = [];
+        let withdrawalsAll = [];
         for (let i = 0; i < files.length; i++) {
             let rawData = await readExcelRaw(files[i]);
-            let { map: fileMap, adSpend, adSpendEntries, unclassified } = extractSaldo(rawData);
+            let { map: fileMap, adSpend, adSpendEntries, unclassified, withdrawals } = extractSaldo(rawData);
             adSpendTotal.shopee += adSpend.shopee;
             adSpendTotal.tiktok += adSpend.tiktok;
             adSpendEntriesAll = adSpendEntriesAll.concat(adSpendEntries);
             unclassifiedAll = unclassifiedAll.concat(unclassified);
+            withdrawalsAll = withdrawalsAll.concat(withdrawals || []);
             // TIMPA per order antar file (bukan dijumlahkan) — kalau order yang sama muncul di lebih
             // dari 1 file (misal file yang sama diupload 2x, atau rentang tanggal file overlap),
             // file yang diproses BELAKANGAN yang menang. Ini yang mencegah dobel hitung pencairan.
@@ -1777,13 +1933,14 @@
                 masterMap[key] = fileMap[key];
             }
         }
-        return { orderMap: masterMap, adSpend: adSpendTotal, adSpendEntries: adSpendEntriesAll, unclassified: unclassifiedAll };
+        return { orderMap: masterMap, adSpend: adSpendTotal, adSpendEntries: adSpendEntriesAll, unclassified: unclassifiedAll, withdrawals: withdrawalsAll };
     }
 
     // ============== PENYIMPANAN LOKAL (localStorage) — biar data nggak hilang saat refresh ==============
     const LS_ORDERS = 'rekapAdvDiqi_ordersV2';
     const LS_ADSPEND = 'rekapAdvDiqi_adSpendV2';
     const LS_UNCLASSIFIED = 'rekapAdvDiqi_unclassifiedV1';
+    const LS_WITHDRAWALS = 'rekapAdvDiqi_withdrawalsV1';
     const LS_SKU_OVERRIDE = 'rekapAdvDiqi_skuOverrideV1';
     const LS_RETUR_CONFIRM = 'rekapAdvDiqi_returConfirmV1';
     const LS_UPDATED = 'rekapAdvDiqi_lastUpdated';
@@ -1797,6 +1954,9 @@
     }
     function loadPersistedUnclassified() {
         try { return JSON.parse(localStorage.getItem(LS_UNCLASSIFIED)) || {}; } catch (e) { return {}; }
+    }
+    function loadPersistedWithdrawals() {
+        try { return JSON.parse(localStorage.getItem(LS_WITHDRAWALS)) || {}; } catch (e) { return {}; }
     }
     // Pencairan per-order yang pernah diupload (kunci = No. Pesanan, isi = { omset, date }).
     // Disimpan TERPISAH dari data pesanan, supaya file pencairan boleh diupload DULUAN sebelum
@@ -1838,9 +1998,10 @@
         localStorage.removeItem(LS_ORDERS);
         localStorage.removeItem(LS_ADSPEND);
         localStorage.removeItem(LS_UNCLASSIFIED);
+        localStorage.removeItem(LS_WITHDRAWALS);
         localStorage.removeItem(LS_PENCAIRAN);
         localStorage.removeItem(LS_UPDATED);
-        allOrders = []; allAdSpendEntries = []; finalData = []; allUnclassifiedEntries = []; ordersTanpaStatus = []; returList = []; hilangList = [];
+        allOrders = []; allAdSpendEntries = []; allWithdrawals = []; finalData = []; allUnclassifiedEntries = []; ordersTanpaStatus = []; returList = []; hilangList = [];
         document.getElementById('dashArea').style.display = "none";
         const emptyHome = document.getElementById('emptyHomeState');
         if (emptyHome) emptyHome.style.display = "block";
@@ -1928,7 +2089,9 @@
                 rawGmv: p.gmv || 0,
                 hpp: orderHPP,
                 laba: orderLaba,
-                labaKnown: labaKnown
+                labaKnown: labaKnown,
+                affiliateFee: Number(p.affiliateFee) || 0,
+                creatorHandle: p.creatorHandle || ""
             });
 
             p.items.forEach((it, idx) => {
@@ -2180,6 +2343,68 @@
         }).join('');
     }
 
+    function renderPenarikanList() {
+        const bulan = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+        const info = document.getElementById('penarikanSummaryInfo');
+        const statsEl = document.getElementById('penarikanSummaryStats');
+        const body = document.getElementById('penarikanTableBody');
+        if (!info || !statsEl || !body) return;
+
+        let list = [...allWithdrawals];
+        if (platformFilter !== 'all') {
+            list = list.filter(w => String(w.platform || '').toLowerCase() === platformFilter.toLowerCase());
+        }
+
+        let periodList = list;
+        let periodOmset = dashboardData ? dashboardData.totalOmset : 0;
+        if (periodState.refDate) {
+            let { start, end } = getPeriodRange(periodState.granularity, periodState.refDate);
+            let startT = start.getTime(), endT = end.getTime();
+            periodList = list.filter(w => w.timestamp >= startT && w.timestamp < endT);
+        }
+
+        const totalPeriod = periodList.reduce((a, w) => a + (Number(w.amount) || 0), 0);
+        const shopeeTotal = periodList.filter(w => w.platform === 'Shopee').reduce((a, w) => a + (Number(w.amount) || 0), 0);
+        const tiktokTotal = periodList.filter(w => w.platform === 'Tiktok').reduce((a, w) => a + (Number(w.amount) || 0), 0);
+        const selisih = periodOmset - totalPeriod;
+
+        info.innerText = list.length > 0
+            ? `— ${periodList.length} penarikan pada periode aktif (${list.length} total)`
+            : '— belum ada riwayat penarikan';
+        info.style.color = list.length > 0 ? 'var(--navy-2)' : 'var(--muted)';
+
+        statsEl.innerHTML = [
+            { lbl: "Total Penarikan (Periode)", val: fmtRupiah(totalPeriod), cls: "navy", sub: `${periodList.length} transaksi penarikan` },
+            { lbl: "Per Platform", val: fmtRupiah(shopeeTotal + tiktokTotal), cls: "blue", sub: `Shopee ${fmtRupiah(shopeeTotal)} • TikTok ${fmtRupiah(tiktokTotal)}` },
+            { lbl: "Selisih Cair vs Tarik", val: fmtRupiah(selisih), cls: selisih >= 0 ? "green" : "amber", sub: "Pencairan periode dikurangi penarikan" }
+        ].map(c => `
+            <div class="stat-card ${c.cls}">
+                <div class="card-top"><div class="lbl">${c.lbl}</div></div>
+                <div class="val">${c.val}</div>
+                <div class="sub">${c.sub}</div>
+            </div>`).join('');
+
+        if (list.length === 0) {
+            body.innerHTML = `<tr><td colspan="6" class="empty-note">Belum ada transaksi penarikan dana yang terbaca dari file pencairan.</td></tr>`;
+            return;
+        }
+
+        const sorted = [...list].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        body.innerHTML = sorted.map(w => {
+            let d = new Date(w.timestamp);
+            let tgl = w.timestamp ? `${d.getDate()} ${bulan[d.getMonth()]} ${d.getFullYear()}` : "-";
+            let refAcc = [w.refId, w.account].filter(Boolean).join(' · ') || '-';
+            return `<tr>
+                <td>${tgl}</td>
+                <td>${escapeHtml(w.platform || '-')}</td>
+                <td>${escapeHtml(refAcc)}</td>
+                <td>${escapeHtml(w.description || 'Penarikan Dana')}</td>
+                <td><span class="reason-pill blue">${escapeHtml(w.status || 'Selesai')}</span></td>
+                <td style="font-weight:600; color:var(--navy-2);">${fmtRupiah(w.amount || 0)}</td>
+            </tr>`;
+        }).join('');
+    }
+
     function renderNoSkuList() {
         const info = document.getElementById('noSkuSummaryInfo');
         const body = document.getElementById('noSkuTableBody');
@@ -2211,6 +2436,7 @@
         renderAnomaliList();
         renderReturList();
         renderHilangList();
+        renderPenarikanList();
 
         const msg = document.getElementById('statusMsg');
         msg.className = statusClass;
@@ -2230,10 +2456,12 @@
         skuOverrides = loadSkuOverrides();
         returConfirmations = loadReturConfirmations();
         allUnclassifiedEntries = Object.values(loadPersistedUnclassified());
+        allWithdrawals = Object.values(loadPersistedWithdrawals());
         if (Object.keys(persistedOrders).length === 0) {
             renderAnomaliList();
             renderReturList();
             renderHilangList();
+            renderPenarikanList();
             updateNavBadges();
             return;
         }
@@ -2278,7 +2506,7 @@
         msg.innerText = "Memproses data pesanan dan pencairan...";
 
         try {
-            const { orderMap: masterSaldoMap, adSpend, adSpendEntries, unclassified } = await getCombinedSaldo(fSaldoFiles);
+            const { orderMap: masterSaldoMap, adSpend, adSpendEntries, unclassified, withdrawals } = await getCombinedSaldo(fSaldoFiles);
             let newPesananMap = {};
 
             // Simpan pencairan per-order ke penyimpanan permanen (yang baru menimpa yang lama).
@@ -2286,9 +2514,17 @@
             let persistedPencairan = loadPersistedPencairan();
             for (let k in masterSaldoMap) {
                 if (masterSaldoMap[k] && masterSaldoMap[k].omset !== undefined) {
-                    persistedPencairan[k] = { omset: masterSaldoMap[k].omset, date: masterSaldoMap[k].date || "" };
+                    persistedPencairan[k] = {
+                        omset: masterSaldoMap[k].omset,
+                        date: masterSaldoMap[k].date || "",
+                        affiliateFee: masterSaldoMap[k].affiliateFee || 0
+                    };
                 }
             }
+            let persistedWithdrawals = loadPersistedWithdrawals();
+            (withdrawals || []).forEach(w => {
+                if (w && w.key) persistedWithdrawals[w.key] = w;
+            });
 
             let totalRowsSeen = 0;
             let skippedRowsNoId = 0;
@@ -2411,6 +2647,8 @@
                         timestamp: parseDateCustom(tanggalAsli),
                         keterangan: pClean["Catatan dari Pembeli"] || pClean["Buyer Message"] || pClean["Catatan"] || "",
                         omset: saldoInfo.omset !== undefined ? saldoInfo.omset : "",
+                        affiliateFee: saldoInfo.affiliateFee || 0,
+                        creatorHandle: String(pClean["Creator Handle"] || "").trim(),
                         gmv: gmv,
                         namaToko: namaTokoInput,
                         hasReturnSignal: hasReturnSignal
@@ -2445,6 +2683,12 @@
                 if (oldOrder && oldOrder.omset !== undefined && oldOrder.omset !== "" && (newOrder.omset === "" || newOrder.omset === undefined)) {
                     newOrder.omset = oldOrder.omset;
                 }
+                if (oldOrder && oldOrder.affiliateFee && !newOrder.affiliateFee) {
+                    newOrder.affiliateFee = oldOrder.affiliateFee;
+                }
+                if (oldOrder && oldOrder.creatorHandle && !newOrder.creatorHandle) {
+                    newOrder.creatorHandle = oldOrder.creatorHandle;
+                }
                 // Sama halnya buat nama toko: kalau upload kali ini nggak diisi label toko,
                 // pertahankan label yang sudah ada sebelumnya (jangan sampai kehapus jadi kosong).
                 if (oldOrder && oldOrder.namaToko && !newOrder.namaToko) {
@@ -2473,10 +2717,17 @@
                         persistedOrders[key].omset = saldoInfo.omset;
                         pencairanUpdateCount++;
                     }
+                    if (saldoInfo && saldoInfo.affiliateFee) {
+                        persistedOrders[key].affiliateFee = saldoInfo.affiliateFee;
+                    }
                 }
             }
 
-            if (fSaldoFiles.length > 0) localStorage.setItem(LS_PENCAIRAN, JSON.stringify(persistedPencairan));
+            if (fSaldoFiles.length > 0) {
+                localStorage.setItem(LS_PENCAIRAN, JSON.stringify(persistedPencairan));
+                localStorage.setItem(LS_WITHDRAWALS, JSON.stringify(persistedWithdrawals));
+            }
+            allWithdrawals = Object.values(persistedWithdrawals);
 
             // Laporan pencairan yang jujur: berapa terbaca, berapa cocok, berapa benar-benar berubah
             let pencairanTerbaca = Object.keys(masterSaldoMap).length;
@@ -2805,6 +3056,42 @@
         document.getElementById('platformTable').innerHTML = `
             <thead><tr><th>Platform</th><th>Pesanan</th><th>Omset Bersih</th><th>HPP</th><th>Laba Kotor</th></tr></thead>
             <tbody>${rowsHtml || '<tr><td colspan="5" style="color:#999">Belum ada data</td></tr>'}</tbody>`;
+
+        // --- Panel Komisi Affiliate & Kreator (TikTok) ---
+        const affInfo = document.getElementById('affiliateSummaryInfo');
+        const affContent = document.getElementById('affiliateContent');
+        if (affInfo && affContent) {
+            const creatorEntries = Object.entries(d.creators || {}).sort((a, b) => (b[1].fee - a[1].fee) || (b[1].orders - a[1].orders));
+            const affRatio = d.affiliateGmv > 0 ? (d.totalAffiliateFee / d.affiliateGmv * 100).toFixed(1) : "0.0";
+            affInfo.innerText = d.affiliateOrderCount > 0
+                ? `${d.affiliateOrderCount} order affiliate • sudah dipotong dari pencairan`
+                : 'Belum ada data affiliate di periode ini';
+
+            if (d.affiliateOrderCount === 0 && d.totalAffiliateFee === 0) {
+                affContent.innerHTML = `<div class="empty-note">Belum ada komisi affiliate atau order kreator pada periode ini.</div>`;
+            } else {
+                const creatorRows = creatorEntries.slice(0, 8).map(([handle, st]) => `
+                    <tr>
+                        <td><b>${escapeHtml(handle)}</b></td>
+                        <td>${st.orders}</td>
+                        <td>${fmtRupiah(st.gmv)}</td>
+                        <td style="color:var(--red); font-weight:600;">${st.fee > 0 ? fmtRupiah(st.fee) : '—'}</td>
+                    </tr>`).join('');
+                affContent.innerHTML = `
+                    <div class="chart-kpis" style="margin-bottom:12px;">
+                        <div><div class="chart-kpi-lbl">Total Komisi Affiliate</div><div class="chart-kpi-val" style="color:var(--red);">${fmtRupiah(d.totalAffiliateFee)}</div></div>
+                        <div><div class="chart-kpi-lbl">Order Affiliate</div><div class="chart-kpi-val">${d.affiliateOrderCount} order</div></div>
+                        <div><div class="chart-kpi-lbl">GMV Affiliate</div><div class="chart-kpi-val">${fmtRupiah(d.affiliateGmv)}</div></div>
+                        <div><div class="chart-kpi-lbl">Rasio Komisi / GMV</div><div class="chart-kpi-val">${affRatio}%</div></div>
+                    </div>
+                    <div class="table-wrapper" style="max-height:240px;">
+                        <table class="dash-table">
+                            <thead><tr><th>Creator Handle</th><th>Order</th><th>GMV</th><th>Komisi Terpotong</th></tr></thead>
+                            <tbody>${creatorRows}</tbody>
+                        </table>
+                    </div>`;
+            }
+        }
 
         document.getElementById('dashArea').style.display = "block";
     }

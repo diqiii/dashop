@@ -428,6 +428,11 @@
                     <span class="nav-lbl">Penarikan Dana</span>
                     <span class="nav-badge" id="navBadgePenarikan" style="display:none;">0</span>
                 </button>
+                <button type="button" class="nav-item" data-target="pending" onclick="switchView('pending')">
+                    <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <span class="nav-lbl">Belum Cair</span>
+                    <span class="nav-badge warn" id="navBadgePending" style="display:none;">0</span>
+                </button>
                 <button type="button" class="nav-item" data-target="nosku" onclick="switchView('nosku')">
                     <svg class="ic" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                     <span class="nav-lbl">Tanpa SKU</span>
@@ -681,6 +686,36 @@
                 </div>
             </section>
 
+            <!-- ===== VIEW 4C: BELUM CAIR (PENDING PENCAIRAN) ===== -->
+            <section class="view-pane" data-view="pending">
+                <div class="view-head">
+                    <div>
+                        <h1>Pesanan Belum Cair</h1>
+                        <p>Daftar pesanan aktif pada periode terpilih yang data pencairannya belum masuk (tidak termasuk Batal &amp; Retur).</p>
+                    </div>
+                    <span class="summary-info" id="pendingSummaryInfo"></span>
+                </div>
+                <div class="stat-grid" id="pendingSummaryStats" style="grid-template-columns:repeat(3,minmax(0,1fr)); margin-bottom:14px;"></div>
+                <div class="subview-card" id="pendingDetails">
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+                        <input type="text" id="pendingSearchInput" class="input" placeholder="Cari No. Pesanan, No. Resi, atau status..." oninput="renderPendingList()" style="flex:1 1 240px;">
+                        <select id="pendingBucketFilter" class="chart-select" onchange="renderPendingList()">
+                            <option value="all">Semua Status Pending</option>
+                            <option value="Selesai">Selesai (Belum Cair)</option>
+                            <option value="Diproses / Lainnya">Diproses / Dikirim</option>
+                            <option value="Paket Hilang">Paket Hilang</option>
+                            <option value="Tanpa Status">Tanpa Status</option>
+                        </select>
+                    </div>
+                    <div class="table-wrapper">
+                        <table id="pendingTable">
+                            <thead><tr><th>No. Pesanan</th><th>No. Resi</th><th>Tanggal</th><th>Platform</th><th>Status</th><th>GMV</th><th>Modal (HPP)</th></tr></thead>
+                            <tbody id="pendingTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
             <!-- ===== VIEW 5: TANPA SKU ===== -->
             <section class="view-pane" data-view="nosku">
                 <div class="view-head">
@@ -875,11 +910,13 @@
         const unconfirmedRetur = returList.filter(r => !returConfirmations[r.noPesanan]).length;
         const pendingHilang = hilangList.filter(h => !(h.omset !== "" && h.omset > 0) && !returConfirmations[h.noPesanan]).length;
         const visibleUnclassifiedCount = allUnclassifiedEntries.filter(e => !isWithdrawalDescription(e.description)).length;
+        const activePendingCount = dashboardData ? dashboardData.pendingPencairanCount : 0;
         setBadge('navBadgeOrders', allOrders.length);
         setBadge('navBadgeRetur', unconfirmedRetur);
         setBadge('mqBadgeRetur', unconfirmedRetur);
         setBadge('navBadgeHilang', pendingHilang);
         setBadge('navBadgePenarikan', allWithdrawals.length);
+        setBadge('navBadgePending', activePendingCount);
         setBadge('navBadgeNoSku', itemsTanpaSKU.length);
         setBadge('navBadgeAnomali', ordersTanpaStatus.length + visibleUnclassifiedCount);
 
@@ -1031,7 +1068,10 @@
             buckets: { "Selesai": 0, "Dibatalkan": 0, "Retur / Pengembalian": 0, "Paket Hilang": 0, "Diproses / Lainnya": 0, "Tanpa Status": 0 },
             totalOmset: 0, totalGMV: 0, totalHPP: 0, totalLaba: 0,
             pendingPencairanHPP: 0, pendingPencairanCount: 0, cairCount: 0,
+            pendingOrders: [],
             estimasiBelumCair: 0, estimasiPendingCount: 0, estimasiPendingGmv: 0, hasPayoutSample: false,
+            estimasiBelumCairKnownHpp: 0, pendingActiveHppKnown: 0,
+            unknownHppSettledCount: 0, unknownHppPendingCount: 0,
             totalAffiliateFee: 0, affiliateOrderCount: 0, affiliateGmv: 0, creators: {},
             platform: {},
             adSpend: { shopee: 0, tiktok: 0 },
@@ -1074,18 +1114,44 @@
             d.totalGMV += o.gmv || 0;
             d.totalHPP += o.hpp;
             if (o.labaKnown) d.totalLaba += o.laba;
-            if (o.isPending) {
+            else if (!o.isCancelled && !o.isPending) d.unknownHppSettledCount++;
+
+            // Pesanan Retur / Gagal Kirim tidak pernah cair — dan Paket Hilang yang sudah ditandai diganti
+            // manual tidak lagi dianggap pending pencairan.
+            const isPendingEligible = o.isPending &&
+                bucket !== "Retur / Pengembalian" &&
+                !(bucket === "Paket Hilang" && !!returConfirmations[o.noPesanan]);
+
+            if (isPendingEligible) {
                 d.pendingPencairanHPP += o.hpp;
                 d.pendingPencairanCount++;
+                d.pendingOrders.push({
+                    noPesanan: o.noPesanan,
+                    resi: o.resi || '-',
+                    platform: o.platform,
+                    timestamp: o.timestamp,
+                    status: o.status,
+                    bucket: bucket,
+                    gmv: o.gmv || 0,
+                    hpp: o.hpp || 0,
+                    allHppKnown: o.allHppKnown !== false
+                });
                 if ((bucket === "Selesai" || bucket === "Diproses / Lainnya" || bucket === "Tanpa Status") && o.gmv > 0) {
                     const ratio = pickPayoutRatio(o.platform, ratios);
                     if (ratio !== null) {
-                        d.estimasiBelumCair += o.gmv * ratio;
+                        const est = o.gmv * ratio;
+                        d.estimasiBelumCair += est;
                         d.estimasiPendingGmv += o.gmv;
+                        if (o.allHppKnown !== false) {
+                            d.estimasiBelumCairKnownHpp += est;
+                            d.pendingActiveHppKnown += o.hpp || 0;
+                        } else {
+                            d.unknownHppPendingCount++;
+                        }
                     }
                     d.estimasiPendingCount++;
                 }
-            } else if (!o.isCancelled) {
+            } else if (!o.isCancelled && !o.isPending) {
                 d.cairCount++;
             }
             let plat = o.platform || "Lainnya";
@@ -1172,6 +1238,8 @@
         renderDashboard();
         renderSalesChart(ordersF, periodState.granularity, start, end);
         renderPenarikanList();
+        renderPendingList();
+        updateNavBadges();
     }
 
     function onPlatformFilterChange() {
@@ -2010,6 +2078,8 @@
         document.getElementById('uploadSummaryInfo').innerText = "";
         document.getElementById('btnDownload').style.display = "none";
         document.getElementById('uploadDetails').open = true;
+        dashboardData = null;
+        renderPendingList();
         updateNavBadges();
         queueSyncToCloud(); // push status kosong ini ke cloud juga, biar device lain ikut ke-reset
     }
@@ -2077,6 +2147,7 @@
 
             allOrders.push({
                 noPesanan: p.noPesanan,
+                resi: p.resi || '-',
                 platform: p.platform,
                 namaToko: p.namaToko || "",
                 timestamp: p.timestamp,
@@ -2090,6 +2161,7 @@
                 hpp: orderHPP,
                 laba: orderLaba,
                 labaKnown: labaKnown,
+                allHppKnown: semuaHargaKetemu,
                 affiliateFee: Number(p.affiliateFee) || 0,
                 creatorHandle: p.creatorHandle || ""
             });
@@ -2405,6 +2477,80 @@
         }).join('');
     }
 
+    function renderPendingList() {
+        const bulan = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+        const info = document.getElementById('pendingSummaryInfo');
+        const statsEl = document.getElementById('pendingSummaryStats');
+        const body = document.getElementById('pendingTableBody');
+        if (!info || !statsEl || !body) return;
+
+        const pendingAll = dashboardData && Array.isArray(dashboardData.pendingOrders) ? dashboardData.pendingOrders : [];
+        const periodLbl = document.getElementById('periodLabel') ? document.getElementById('periodLabel').innerText : '-';
+
+        const selesaiCnt = pendingAll.filter(o => o.bucket === 'Selesai').length;
+        const prosesCnt = pendingAll.filter(o => o.bucket === 'Diproses / Lainnya' || o.bucket === 'Tanpa Status').length;
+        const hilangCnt = pendingAll.filter(o => o.bucket === 'Paket Hilang').length;
+        const totalGmv = pendingAll.reduce((a, o) => a + (o.gmv || 0), 0);
+        const totalHpp = pendingAll.reduce((a, o) => a + (o.hpp || 0), 0);
+
+        info.innerText = pendingAll.length > 0
+            ? `— ${pendingAll.length} pesanan belum cair di periode ${periodLbl}`
+            : `— semua pesanan aktif di periode ${periodLbl} sudah cair`;
+        info.style.color = pendingAll.length > 0 ? 'var(--amber)' : 'var(--green)';
+
+        statsEl.innerHTML = [
+            { lbl: "Total Belum Cair", val: pendingAll.length.toLocaleString('id-ID'), cls: "amber", sub: `Selesai ${selesaiCnt} • Diproses ${prosesCnt} • Hilang ${hilangCnt}` },
+            { lbl: "Total GMV Pending", val: fmtRupiah(totalGmv), cls: "blue", sub: "Nilai bayar pembeli dari order belum cair" },
+            { lbl: "Modal (HPP) Tertahan", val: fmtRupiah(totalHpp), cls: "navy", sub: "Total modal produk yang belum cair" }
+        ].map(c => `
+            <div class="stat-card ${c.cls}">
+                <div class="card-top"><div class="lbl">${c.lbl}</div></div>
+                <div class="val">${c.val}</div>
+                <div class="sub">${c.sub}</div>
+            </div>`).join('');
+
+        if (pendingAll.length === 0) {
+            body.innerHTML = `<tr><td colspan="7" class="empty-note">Tidak ada pesanan aktif yang belum cair pada periode ${escapeHtml(periodLbl)}. 👍</td></tr>`;
+            return;
+        }
+
+        const searchTerm = (document.getElementById('pendingSearchInput')?.value || '').trim().toLowerCase();
+        const bucketFilter = document.getElementById('pendingBucketFilter')?.value || 'all';
+        let filtered = pendingAll.filter(o => {
+            if (bucketFilter !== 'all' && o.bucket !== bucketFilter) return false;
+            if (!searchTerm) return true;
+            return String(o.noPesanan).toLowerCase().includes(searchTerm) ||
+                String(o.resi || '').toLowerCase().includes(searchTerm) ||
+                String(o.status || '').toLowerCase().includes(searchTerm);
+        });
+
+        filtered.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        if (filtered.length === 0) {
+            body.innerHTML = `<tr><td colspan="7" class="empty-note">Tidak ada pesanan belum cair yang cocok dengan filter.</td></tr>`;
+            return;
+        }
+
+        const pillMap = { "Selesai": "blue", "Paket Hilang": "purple", "Diproses / Lainnya": "amber", "Tanpa Status": "red" };
+        body.innerHTML = filtered.map(o => {
+            let d = new Date(o.timestamp);
+            let tgl = o.timestamp ? `${d.getDate()} ${bulan[d.getMonth()]} ${d.getFullYear()}` : "-";
+            let pillCls = pillMap[o.bucket] || "amber";
+            let hppTxt = o.allHppKnown ? fmtRupiah(o.hpp) : `${fmtRupiah(o.hpp)} <span style="color:var(--red); font-size:11px;">(parsial)</span>`;
+            return `<tr>
+                <td>${escapeHtml(o.noPesanan)}</td>
+                <td>${escapeHtml(o.resi || '-')}</td>
+                <td>${tgl}</td>
+                <td>${escapeHtml(o.platform)}</td>
+                <td style="max-width:260px; white-space:normal;">
+                    <span class="reason-pill ${pillCls}" style="display:inline-block; margin-bottom:3px;">${escapeHtml(o.bucket)}</span>
+                    <div style="font-size:12px; color:var(--text-2);">${escapeHtml(o.status || '-')}</div>
+                </td>
+                <td>${fmtRupiah(o.gmv)}</td>
+                <td>${hppTxt}</td>
+            </tr>`;
+        }).join('');
+    }
+
     function renderNoSkuList() {
         const info = document.getElementById('noSkuSummaryInfo');
         const body = document.getElementById('noSkuTableBody');
@@ -2462,6 +2608,7 @@
             renderReturList();
             renderHilangList();
             renderPenarikanList();
+            renderPendingList();
             updateNavBadges();
             return;
         }
@@ -2971,28 +3118,34 @@
 
         let canEstimate = d.hasPayoutSample || d.estimasiPendingCount === 0;
         let estimasiTotalCair = d.totalOmset + d.estimasiBelumCair;
-        let estimasiProfit = estimasiTotalCair - d.totalHPP - totalAdSpend;
+        // Samakan basis Estimasi Profit & Laba Cair Aktual (sama-sama hanya menghitung order yang HPP-nya diketahui,
+        // serta tidak mencampur HPP retur ke selisih estimasi).
+        let estimasiProfit = d.totalLaba + (d.estimasiBelumCairKnownHpp - d.pendingActiveHppKnown) - totalAdSpend;
         let estRatioPct = d.estimasiPendingGmv > 0 ? (d.estimasiBelumCair / d.estimasiPendingGmv * 100).toFixed(1) : ratioCair;
-        let estMargin = estimasiTotalCair > 0 ? (estimasiProfit / estimasiTotalCair * 100).toFixed(1) : "0.0";
+        let estProfitBase = d.totalOmset + d.estimasiBelumCairKnownHpp;
+        let estMargin = estProfitBase > 0 ? (estimasiProfit / estProfitBase * 100).toFixed(1) : "0.0";
 
         const estCairSub = !canEstimate
             ? `Belum ada sampel pencairan (${d.estimasiPendingCount} order aktif pending)`
             : (d.estimasiPendingCount > 0
                 ? `Cair + est. ${fmtRupiah(d.estimasiBelumCair)} (${d.estimasiPendingCount} order • ~${estRatioPct}%)`
                 : "Semua pesanan aktif sudah cair");
+        const skipAktualNote = d.unknownHppSettledCount > 0 ? ` • ${d.unknownHppSettledCount} tanpa HPP dilewati` : "";
+        const skipEstCount = d.unknownHppSettledCount + d.unknownHppPendingCount;
+        const skipEstNote = skipEstCount > 0 ? ` • ${skipEstCount} tanpa HPP dilewati` : "";
 
         const financeCards = [
             { lbl: "Omzet / GMV", val: fmtRupiah(d.totalGMV), cls: "blue", chip: "", sub: "Nilai transaksi kotor sebelum potongan" },
             { lbl: "Modal (Total HPP)", val: fmtRupiah(d.totalHPP), cls: "amber", chip: "", sub: "Modal produk dari pesanan aktif" },
             { lbl: "Pencairan", val: fmtRupiah(d.totalOmset), cls: "navy", chip: `${ratioCair}% GMV`, sub: `${d.cairCount || 0} pesanan sudah cair` },
             { lbl: "Estimasi Cair", val: canEstimate ? fmtRupiah(estimasiTotalCair) : "—", cls: "purple", chip: canEstimate && d.estimasiPendingCount > 0 ? `Est. ${estRatioPct}%` : "", sub: estCairSub },
-            { lbl: "Estimasi Profit", val: canEstimate ? fmtRupiah(estimasiProfit) : "—", cls: (estimasiProfit >= 0 ? "green" : "red") + " emph", chip: canEstimate ? `Est. ${estMargin}%` : "", sub: "Estimasi Cair - Modal (HPP) - Biaya Iklan" },
-            { lbl: "Laba Cair Aktual", val: fmtRupiah(labaBersihFinal), cls: (labaBersihFinal >= 0 ? "green" : "red") + " emph", chip: `Margin ${marginBersih}%`, sub: "Pencairan Aktual - Modal - Biaya Iklan" },
+            { lbl: "Estimasi Profit", val: canEstimate ? fmtRupiah(estimasiProfit) : "—", cls: (estimasiProfit >= 0 ? "green" : "red") + " emph", chip: canEstimate ? `Est. ${estMargin}%` : "", sub: `Basis order ber-HPP - Iklan${skipEstNote}` },
+            { lbl: "Laba Cair Aktual", val: fmtRupiah(labaBersihFinal), cls: (labaBersihFinal >= 0 ? "green" : "red") + " emph", chip: `Margin ${marginBersih}%`, sub: `Pencairan - HPP - Iklan${skipAktualNote}` },
             { lbl: "Biaya Iklan", val: fmtRupiah(totalAdSpend), cls: "red", chip: `${ratioAds}%`, sub: `Shopee ${fmtRupiah(d.adSpend.shopee)} • TikTok ${fmtRupiah(d.adSpend.tiktok)}` },
-            { lbl: "Pending Pencairan", val: fmtRupiah(d.pendingPencairanHPP), cls: "amber", chip: `${d.pendingPencairanCount} order`, sub: "Belum cair — ditampilkan sebesar HPP-nya" }
+            { lbl: "Pending Pencairan", val: fmtRupiah(d.pendingPencairanHPP), cls: "amber", chip: `${d.pendingPencairanCount} order`, sub: "Order aktif belum cair (klik untuk cek) →", action: "switchView('pending')" }
         ];
         document.getElementById('financeStats').innerHTML = financeCards.map(c => `
-            <div class="stat-card ${c.cls}">
+            <div class="stat-card ${c.cls}" ${c.action ? `onclick="${c.action}" style="cursor:pointer;"` : ''}>
                 <div class="card-top">
                     <div class="lbl">${c.lbl}</div>
                     ${c.chip ? `<span class="pct-chip">${c.chip}</span>` : ''}

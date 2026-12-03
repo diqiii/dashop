@@ -47,6 +47,9 @@ export async function onRequestPost({ request, env }) {
         let ordersSaved = 0;
         let pencairanSaved = 0;
         let adCampaignsSaved = 0;
+        let adSpendSaved = 0;
+        let unclassifiedSaved = 0;
+        let hppVersionSaved = 0;
         let hppSaved = false;
 
         // 1. Upsert Orders (parsial, tidak menghapus pesanan lama)
@@ -197,9 +200,63 @@ export async function onRequestPost({ request, env }) {
             }
         }
 
-        // 4. Input cepat HPP per SKU dari popup tag iklan
+        // 4. Upsert adSpend (potong saldo / top-up iklan dari file pencairan)
+        if (Array.isArray(body.adSpend) && body.adSpend.length > 0) {
+            const adStmts = [];
+            for (const e of body.adSpend) {
+                if (!e || !e.platform || typeof e.amount !== 'number') continue;
+                const ts = Number(e.timestamp) || 0;
+                const key = e.key || `${e.platform}_${ts}_${e.amount}`;
+                adStmts.push(db.prepare(
+                    `INSERT INTO adspend (key, platform, amount, timestamp) VALUES (?,?,?,?)
+                     ON CONFLICT(key) DO UPDATE SET amount = excluded.amount`
+                ).bind(key, e.platform, e.amount, ts));
+                adSpendSaved++;
+            }
+            if (adStmts.length > 0) await db.batch(adStmts);
+        }
+
+        // 5. Upsert unclassified (transaksi pencairan anomali/lainnya)
+        if (Array.isArray(body.unclassified) && body.unclassified.length > 0) {
+            const uStmts = [];
+            for (const u of body.unclassified) {
+                if (!u || typeof u.amount !== 'number') continue;
+                const ts = Number(u.timestamp) || 0;
+                const desc = u.description || '(tanpa keterangan)';
+                const key = u.key || `${desc}_${ts}_${u.amount}`;
+                uStmts.push(db.prepare(
+                    `INSERT INTO unclassified (key, description, amount, timestamp) VALUES (?,?,?,?)
+                     ON CONFLICT(key) DO UPDATE SET amount = excluded.amount`
+                ).bind(key, desc, u.amount, ts));
+                unclassifiedSaved++;
+            }
+            if (uStmts.length > 0) await db.batch(uStmts);
+        }
+
+        // 6. Upsert satu periode HPP (dari upload file HPP di ekstensi)
+        if (body.hppVersion && body.hppVersion.id && body.hppVersion.prices) {
+            const hv = body.hppVersion;
+            const hStmts = [];
+            for (const [rawSku, rawHarga] of Object.entries(hv.prices)) {
+                const skuClean = String(rawSku || '').trim().toUpperCase();
+                const harga = Number(rawHarga);
+                if (!skuClean || Number.isNaN(harga)) continue;
+                hStmts.push(db.prepare(
+                    `INSERT INTO hpp_prices (versionId, label, effectiveFrom, sku, harga)
+                     VALUES (?,?,?,?,?)
+                     ON CONFLICT(versionId, sku) DO UPDATE SET
+                        harga = excluded.harga,
+                        label = excluded.label,
+                        effectiveFrom = excluded.effectiveFrom`
+                ).bind(String(hv.id), String(hv.label || 'Upload Ekstensi'), Number(hv.effectiveFrom) || 0, skuClean, harga));
+                hppVersionSaved++;
+            }
+            if (hStmts.length > 0) await db.batch(hStmts);
+        }
+
+        // 7. Input cepat HPP per SKU dari popup tag iklan
         if (body.hppQuickUpdate && body.hppQuickUpdate.sku && Number(body.hppQuickUpdate.harga) >= 0) {
-            const skuClean = String(body.hppQuickUpdate.sku).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+            const skuClean = String(body.hppQuickUpdate.sku).trim().toUpperCase();
             const harga = Number(body.hppQuickUpdate.harga);
             if (skuClean) {
                 const latest = await db.prepare(
@@ -224,6 +281,9 @@ export async function onRequestPost({ request, env }) {
             ordersSaved,
             pencairanSaved,
             adCampaignsSaved,
+            adSpendSaved,
+            unclassifiedSaved,
+            hppVersionSaved,
             hppSaved
         }));
     } catch (e) {

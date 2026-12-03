@@ -3,7 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard Penjualan & Analitik Toko</title>
+    <title>Dashop — Dashboard Penjualan &amp; Analitik Toko</title>
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Dashop">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -396,6 +404,10 @@
         </nav>
 
         <div class="sidebar-footer">
+            <button type="button" id="installAppBtn" class="nav-ext-link" onclick="installPWA()" style="display:none; width:100%; justify-content:flex-start; cursor:pointer; background:var(--blue-bg); border-color:#bfdbfe; color:var(--blue);">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Install App</span>
+            </button>
             <a class="nav-ext-link" href="modal-kalkulator.html" title="Kalkulator Modal Harian (Scan Resi)">
                 <svg class="ic" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><path d="M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14v4M8 18h.01M12 18h.01"/></svg>
                 <span>Kalkulator Modal</span>
@@ -884,7 +896,7 @@
         let d = {
             buckets: { "Selesai": 0, "Dibatalkan": 0, "Retur / Pengembalian": 0, "Paket Hilang": 0, "Diproses / Lainnya": 0, "Tanpa Status": 0 },
             totalOmset: 0, totalGMV: 0, totalHPP: 0, totalLaba: 0,
-            pendingPencairanHPP: 0, pendingPencairanCount: 0,
+            pendingPencairanHPP: 0, pendingPencairanCount: 0, cairCount: 0,
             platform: {},
             adSpend: { shopee: 0, tiktok: 0 },
             reasonBreakdown: {
@@ -924,6 +936,7 @@
             d.totalHPP += o.hpp;
             if (o.labaKnown) d.totalLaba += o.laba;
             if (o.isPending) { d.pendingPencairanHPP += o.hpp; d.pendingPencairanCount++; }
+            else if (!o.isCancelled) { d.cairCount++; }
             let plat = o.platform || "Lainnya";
             if (!d.platform[plat]) d.platform[plat] = { orders: 0, omset: 0, hpp: 0, laba: 0 };
             d.platform[plat].orders++;
@@ -2564,6 +2577,7 @@
         const orderCards = [
             { lbl: "Total Pesanan", val: total, cls: "navy", pct: "100%", sub: "Semua status" },
             { lbl: "Selesai", val: d.buckets["Selesai"], cls: "green", pct: (d.buckets["Selesai"]/total*100).toFixed(1)+"%", sub: "Terkirim & selesai" },
+            { lbl: "Sudah Cair", val: d.cairCount || 0, cls: "green", pct: ((d.cairCount || 0)/total*100).toFixed(1)+"%", sub: `Total cair ${fmtRupiah(d.totalOmset)}` },
             { lbl: "Diproses / Dikirim", val: d.buckets["Diproses / Lainnya"] + d.buckets["Tanpa Status"], cls: "blue", pct: ((d.buckets["Diproses / Lainnya"] + d.buckets["Tanpa Status"])/total*100).toFixed(1)+"%", sub: "Sedang berjalan" },
             { lbl: "Dibatalkan", val: rb.batal.count, cls: "red", pct: (rb.batal.count/total*100).toFixed(1)+"%", sub: `GMV batal ${fmtRupiah(rb.batal.gmv)}` },
             { lbl: "Gagal Kirim", val: rb.gagalKirim.count, cls: "amber", pct: (rb.gagalKirim.count/total*100).toFixed(1)+"%", sub: `HPP berisiko ${fmtRupiah(rb.gagalKirim.hpp)}` },
@@ -2691,6 +2705,33 @@
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "Template HPP");
         XLSX.writeFile(wb, "template hpp.xlsx");
+    }
+
+    // ============== PWA SERVICE WORKER & INSTALL PROMPT ==============
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const btn = document.getElementById('installAppBtn');
+        if (btn) btn.style.display = 'flex';
+    });
+    window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        const btn = document.getElementById('installAppBtn');
+        if (btn) btn.style.display = 'none';
+    });
+    async function installPWA() {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        const btn = document.getElementById('installAppBtn');
+        if (btn) btn.style.display = 'none';
+    }
+    if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
     }
 </script>
 

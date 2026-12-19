@@ -366,6 +366,39 @@
         @media (max-width: 460px) {
             th, td { font-size:11.5px; padding:8px 10px; }
         }
+        /* ===== Pesanan Offline Form & Table ===== */
+        .offline-form-grid { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; margin-bottom:14px; }
+        .offline-field { display:flex; flex-direction:column; gap:5px; min-width:0; }
+        .offline-field label { font-size:12px; font-weight:600; color:var(--text-2); margin:0; }
+        .offline-items-box { border:1px solid var(--border); border-radius:10px; background:var(--bg-soft); padding:12px; margin-bottom:14px; }
+        .offline-items-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+        .offline-items-head h4 { margin:0; font-size:13px; font-weight:700; color:var(--text); }
+        .offline-item-row { display:grid; grid-template-columns:minmax(120px,1.2fr) minmax(150px,1.8fr) 74px minmax(110px,1fr) minmax(110px,1fr) 34px; gap:8px; align-items:end; margin-bottom:8px; }
+        .offline-item-row:last-child { margin-bottom:0; }
+        .offline-item-row .mini-lbl { display:block; font-size:11px; font-weight:600; color:var(--muted); margin-bottom:4px; }
+        .offline-item-rm { height:36px; width:34px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:8px; border:1px solid var(--border-strong); background:#fff; color:var(--muted); cursor:pointer; font-size:16px; line-height:1; }
+        .offline-item-rm:hover { color:var(--red); border-color:#fecaca; background:#fef2f2; }
+        .offline-bottom-grid { display:grid; grid-template-columns:minmax(180px,1.1fr) minmax(160px,1fr) minmax(180px,1.3fr); gap:12px; margin-bottom:14px; }
+        .offline-preview-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 14px; border-radius:10px; background:#f8fafc; border:1px solid var(--border); margin-bottom:14px; font-size:12.5px; }
+        .offline-preview-metrics { display:flex; gap:16px; flex-wrap:wrap; align-items:center; }
+        .offline-preview-metrics span { color:var(--muted); }
+        .offline-preview-metrics b { color:var(--text); font-variant-numeric:tabular-nums; }
+        .offline-form-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+        .offline-status-pill { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; font-size:11.5px; font-weight:600; white-space:nowrap; }
+        .offline-status-pill.lunas { background:var(--green-bg); color:var(--green); }
+        .offline-status-pill.pending { background:var(--amber-bg); color:#b45309; }
+        .offline-status-pill.batal { background:var(--red-bg); color:var(--red); }
+        .offline-row-actions { display:flex; gap:5px; align-items:center; justify-content:flex-end; flex-wrap:nowrap; }
+        @media (max-width: 960px) {
+            .offline-form-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+            .offline-bottom-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+            .offline-item-row { grid-template-columns:repeat(2, minmax(0, 1fr)); padding:10px; background:#fff; border:1px solid var(--border); border-radius:8px; }
+            .offline-item-rm { width:100%; }
+        }
+        @media (max-width: 560px) {
+            .offline-form-grid { grid-template-columns:1fr; }
+            .offline-bottom-grid { grid-template-columns:1fr; }
+        }
         /* ===== Retur SKU Details & Print PDF ===== */
         .retur-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
         .retur-stat-grid { grid-template-columns:repeat(3, minmax(0, 1fr)); }
@@ -454,6 +487,11 @@
                     <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                     <span class="nav-lbl">Upload Data</span>
                     <span class="nav-badge" id="navBadgeOrders" style="display:none;">0</span>
+                </button>
+                <button type="button" class="nav-item" data-target="offline" onclick="switchView('offline')">
+                    <svg class="ic" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                    <span class="nav-lbl">Pesanan Offline</span>
+                    <span class="nav-badge" id="navBadgeOffline" style="display:none;">0</span>
                 </button>
             </div>
 
@@ -548,6 +586,7 @@
                                 <option value="all" selected>Semua Platform</option>
                                 <option value="Shopee">Shopee</option>
                                 <option value="Tiktok">TikTok</option>
+                                <option value="Offline">Offline</option>
                             </select>
                         </div>
                         <div class="period-bar">
@@ -698,6 +737,116 @@
                         </button>
                     </div>
                     <div id="statusMsg"></div>
+                </div>
+            </section>
+
+            <!-- ===== VIEW 2B: PESANAN OFFLINE ===== -->
+            <section class="view-pane" data-view="offline">
+                <div class="view-head">
+                    <div>
+                        <h1>Pesanan Offline</h1>
+                        <p>Catat transaksi di luar marketplace (WA, toko fisik, reseller, COD langsung) agar ikut terhitung di omzet, HPP, dan laba bersih. <span class="summary-info" id="offlineSummaryInfo"></span></p>
+                    </div>
+                </div>
+                <div class="stat-grid retur-stat-grid" id="offlineSummaryStats" style="margin-bottom:14px;"></div>
+
+                <div class="subview-card" style="margin-bottom:16px;" id="offlineFormCard">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap;">
+                        <div>
+                            <h3 id="offlineFormTitle" style="margin:0; font-size:15px; font-weight:700; color:var(--text);">Tambah Pesanan Offline</h3>
+                            <p class="note" style="margin:3px 0 0;">Pilih SKU dari data HPP agar harga modal terisi otomatis, atau isi modal manual per item bila SKU belum terdaftar.</p>
+                        </div>
+                        <span class="offline-status-pill lunas" id="offlineEditBadge" style="display:none;">Mode Edit</span>
+                    </div>
+
+                    <form id="offlineOrderForm" onsubmit="submitOfflineOrder(event)">
+                        <input type="hidden" id="offlineEditId" value="">
+                        <div class="offline-form-grid">
+                            <div class="offline-field">
+                                <label for="offlineDate">Tanggal Pesanan *</label>
+                                <input type="date" id="offlineDate" class="input" onchange="document.querySelectorAll('#offlineItemsContainer .offline-item-row').forEach(refreshOfflineRowHppPlaceholder); updateOfflineFormPreview();" required>
+                            </div>
+                            <div class="offline-field">
+                                <label for="offlineCustomer">Pembeli / Channel / Toko</label>
+                                <input type="text" id="offlineCustomer" class="input" placeholder="cth: WA - Budi / Toko Offline / Reseller">
+                            </div>
+                            <div class="offline-field">
+                                <label for="offlineStatus">Status Pembayaran</label>
+                                <select id="offlineStatus" class="input" onchange="updateOfflineFormPreview()">
+                                    <option value="Selesai">Selesai (Sudah Lunas)</option>
+                                    <option value="Diproses">Belum Lunas / Tempo (Masuk Belum Cair)</option>
+                                    <option value="Dibatalkan">Dibatalkan</option>
+                                </select>
+                            </div>
+                            <div class="offline-field">
+                                <label for="offlineOrderNo">No. Pesanan (Opsional)</label>
+                                <input type="text" id="offlineOrderNo" class="input" placeholder="Otomatis: OFF-YYYYMMDD-...">
+                            </div>
+                        </div>
+
+                        <div class="offline-items-box">
+                            <div class="offline-items-head">
+                                <h4>Daftar Produk / SKU</h4>
+                                <button type="button" class="btn-outline btn-sm" onclick="addOfflineItemRow()">+ Tambah Item</button>
+                            </div>
+                            <div id="offlineItemsContainer"></div>
+                            <datalist id="offlineSkuDatalist"></datalist>
+                        </div>
+
+                        <div class="offline-bottom-grid">
+                            <div class="offline-field">
+                                <label for="offlineTotalBayar">Total Penjualan / Diterima (Rp) *</label>
+                                <input type="number" id="offlineTotalBayar" class="input" min="0" step="1" placeholder="Otomatis dari item atau ketik manual" oninput="onOfflineManualTotalInput()" required>
+                            </div>
+                            <div class="offline-field">
+                                <label for="offlineResi">Ekspedisi / No. Resi (Opsional)</label>
+                                <input type="text" id="offlineResi" class="input" placeholder="cth: Ambil di tempat / J&T ...">
+                            </div>
+                            <div class="offline-field">
+                                <label for="offlineNotes">Catatan Pembayaran (Opsional)</label>
+                                <input type="text" id="offlineNotes" class="input" placeholder="cth: Transfer BCA / Cash / QRIS">
+                            </div>
+                        </div>
+
+                        <div class="offline-preview-bar" id="offlinePreviewBar">
+                            <div class="offline-preview-metrics">
+                                <span>Qty: <b id="offlinePrevQty">0 pcs</b></span>
+                                <span>Omzet: <b id="offlinePrevOmzet">Rp 0</b></span>
+                                <span>Estimasi HPP: <b id="offlinePrevHpp">Rp 0</b></span>
+                                <span>Estimasi Laba: <b id="offlinePrevLaba">Rp 0</b></span>
+                            </div>
+                            <div class="offline-form-actions">
+                                <button type="button" class="btn-outline btn-sm" id="offlineResetBtn" onclick="resetOfflineForm()">Reset</button>
+                                <button type="submit" class="btn-success btn-sm" id="offlineSubmitBtn">Simpan Pesanan Offline</button>
+                            </div>
+                        </div>
+                        <div id="offlineFormFeedback" style="font-size:12.5px; margin-top:6px;"></div>
+                    </form>
+                </div>
+
+                <div class="subview-card" id="offlineListCard">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+                        <h3 style="margin:0; font-size:15px; font-weight:700; color:var(--text);">Riwayat Pesanan Offline</h3>
+                        <label style="display:inline-flex; align-items:center; gap:7px; margin:0; font-size:12.5px; font-weight:500; color:var(--text-2); cursor:pointer; white-space:nowrap;">
+                            <input type="checkbox" id="offlineAllTimeToggle" onchange="renderOfflineOrdersList()" style="width:15px; height:15px;">
+                            Tampilkan semua periode
+                        </label>
+                    </div>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+                        <input type="text" id="offlineSearchInput" class="input" placeholder="Cari No. Pesanan, pembeli, SKU, produk, atau catatan..." oninput="renderOfflineOrdersList()" style="flex:1 1 260px;">
+                        <select id="offlineStatusFilter" class="chart-select" onchange="renderOfflineOrdersList()">
+                            <option value="all">Semua Status</option>
+                            <option value="lunas">Sudah Lunas</option>
+                            <option value="pending">Belum Lunas</option>
+                            <option value="batal">Dibatalkan</option>
+                        </select>
+                    </div>
+                    <div class="table-wrapper">
+                        <table id="offlineTable">
+                            <thead><tr><th>No. Pesanan &amp; Pembeli</th><th>Tanggal</th><th>Detail SKU &amp; Qty</th><th style="text-align:right;">Omzet</th><th style="text-align:right;">Modal (HPP)</th><th style="text-align:right;">Laba</th><th>Status</th><th style="text-align:right;">Aksi</th></tr></thead>
+                            <tbody id="offlineTableBody"></tbody>
+                        </table>
+                    </div>
                 </div>
             </section>
 
@@ -1044,6 +1193,11 @@
             btn.classList.toggle('active', btn.getAttribute('data-mq') === viewName);
         });
         updateGlobalToolbarVisibility();
+        if (viewName === 'offline') {
+            initOfflineFormIfEmpty();
+            populateOfflineSkuDatalist();
+            renderOfflineOrdersList();
+        }
         toggleMobileMenu(false);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -1063,7 +1217,9 @@
         const pendingHilang = hilangList.filter(h => !(h.omset !== "" && h.omset > 0) && !returConfirmations[h.noPesanan]).length;
         const visibleUnclassifiedCount = allUnclassifiedEntries.filter(e => !isWithdrawalDescription(e.description)).length;
         const activePendingCount = dashboardData ? dashboardData.pendingPencairanCount : 0;
+        const offlineOrderCount = allOrders.filter(o => o.platform === 'Offline' || o.isOffline).length;
         setBadge('navBadgeOrders', allOrders.length);
+        setBadge('navBadgeOffline', offlineOrderCount);
         setBadge('navBadgeRetur', unconfirmedRetur);
         setBadge('mqBadgeRetur', unconfirmedRetur);
         setBadge('navBadgeHilang', pendingHilang);
@@ -1455,6 +1611,7 @@
         renderSkuAnalytics(ordersF);
         renderPreview();
         renderReturList();
+        renderOfflineOrdersList();
         renderPenarikanList();
         renderPendingList();
         updateNavBadges();
@@ -1604,6 +1761,8 @@
             renderNoSkuList();
             renderAnomaliList();
         renderReturList();
+        renderOfflineOrdersList();
+        populateOfflineSkuDatalist();
         renderHilangList();
         }
     }
@@ -2380,9 +2539,10 @@
                 let effectiveSku = it.sku || skuOverrides[p.noPesanan + '||' + it.namaProduk] || it.sku;
                 let skuClean = cleanSKU(effectiveSku);
                 let qty = Number(it.jumlah) || 0;
-                let hargaModal = !p.isCancelled ? getHPPAtDate(skuClean, p.timestamp) : undefined;
+                let hasManualHpp = it.manualHpp !== undefined && it.manualHpp !== null && it.manualHpp !== '' && !isNaN(Number(it.manualHpp));
+                let hargaModal = !p.isCancelled ? (hasManualHpp ? Number(it.manualHpp) : getHPPAtDate(skuClean, p.timestamp)) : undefined;
                 if (!p.isCancelled) {
-                    if (!skuClean) {
+                    if (!skuClean && !(p.isOffline && hasManualHpp)) {
                         itemsTanpaSKU.push({ noPesanan: p.noPesanan, namaProduk: it.namaProduk, jumlah: qty, platform: p.platform, timestamp: p.timestamp, status: p.status });
                     }
                     if (hargaModal === undefined) semuaHargaKetemu = false;
@@ -2393,6 +2553,8 @@
                     skuClean: skuClean,
                     namaProduk: it.namaProduk || '',
                     jumlah: qty,
+                    unitPrice: (it.unitPrice !== undefined && it.unitPrice !== '') ? Number(it.unitPrice) : undefined,
+                    manualHpp: hasManualHpp ? Number(it.manualHpp) : undefined,
                     unitHpp: hargaModal
                 });
             });
@@ -2436,7 +2598,9 @@
                 noPesanan: p.noPesanan,
                 resi: p.resi || '-',
                 platform: p.platform,
+                isOffline: !!p.isOffline || p.platform === 'Offline',
                 namaToko: p.namaToko || "",
+                keterangan: p.keterangan || "",
                 timestamp: p.timestamp,
                 status: p.status,
                 bucket: bucket,
@@ -2460,7 +2624,8 @@
                 rowIndex++;
                 let isFirst = idx === 0;
                 let effectiveSku = it.sku || skuOverrides[p.noPesanan + '||' + it.namaProduk] || it.sku;
-                let hargaModal = getHPPAtDate(cleanSKU(effectiveSku), p.timestamp);
+                let hasManualHpp = it.manualHpp !== undefined && it.manualHpp !== null && it.manualHpp !== '' && !isNaN(Number(it.manualHpp));
+                let hargaModal = hasManualHpp ? Number(it.manualHpp) : getHPPAtDate(cleanSKU(effectiveSku), p.timestamp);
                 let hppLine = (!p.isCancelled && hargaModal !== undefined) ? (isReturConfirmedBack ? 0 : hargaModal * it.jumlah) : "";
                 let omsetRow = (isFirst && !p.isCancelled) ? p.omset : "";
                 let labaRow = (isFirst && !p.isCancelled && p.omset !== "" && semuaHargaKetemu) ? (p.omset - effectiveHPP) : "";
@@ -2655,6 +2820,526 @@
         }).join('');
         const totalNote = items.length > 1 ? `<div class="sku-total-note">Total: ${totalQty} pcs (${items.length} SKU)</div>` : '';
         return `<div class="sku-list">${rowsHtml}${totalNote}</div>`;
+    }
+
+    // ============== PESANAN OFFLINE (INPUT MANUAL, EDIT, HAPUS, SINKRON DASHBOARD) ==============
+    let offlineTotalManuallyEdited = false;
+
+    function initOfflineFormIfEmpty() {
+        const dateEl = document.getElementById('offlineDate');
+        if (dateEl && !dateEl.value) {
+            dateEl.value = toLocalYMD(new Date());
+        }
+        const container = document.getElementById('offlineItemsContainer');
+        if (container && container.children.length === 0) {
+            addOfflineItemRow();
+        }
+        updateOfflineFormPreview();
+    }
+
+    function getKnownSkuCatalog() {
+        const catalog = {};
+        (hppVersions || []).forEach(v => {
+            Object.keys(v.prices || {}).forEach(sku => {
+                const c = cleanSKU(sku);
+                if (c && !catalog[c]) catalog[c] = { sku: c, namaProduk: '' };
+            });
+        });
+        (allOrders || []).forEach(o => {
+            (o.items || []).forEach(it => {
+                const c = cleanSKU(it.sku || it.skuClean || '');
+                if (!c) return;
+                if (!catalog[c]) catalog[c] = { sku: c, namaProduk: it.namaProduk || '' };
+                else if (!catalog[c].namaProduk && it.namaProduk) catalog[c].namaProduk = it.namaProduk;
+            });
+        });
+        return catalog;
+    }
+
+    function populateOfflineSkuDatalist() {
+        const dl = document.getElementById('offlineSkuDatalist');
+        if (!dl) return;
+        const catalog = getKnownSkuCatalog();
+        const skus = Object.keys(catalog).sort();
+        dl.innerHTML = skus.map(sku => {
+            const label = catalog[sku].namaProduk ? `${sku} — ${catalog[sku].namaProduk}` : sku;
+            return `<option value="${escapeHtml(sku)}">${escapeHtml(label)}</option>`;
+        }).join('');
+    }
+
+    function getOfflineFormTimestamp() {
+        const dateStr = document.getElementById('offlineDate')?.value || '';
+        const d = parseLocalYMD(dateStr);
+        return d ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0).getTime() : Date.now();
+    }
+
+    function addOfflineItemRow(prefill = {}) {
+        const container = document.getElementById('offlineItemsContainer');
+        if (!container) return;
+        const row = document.createElement('div');
+        row.className = 'offline-item-row';
+        const skuVal = escapeHtml(prefill.sku || '');
+        const prodVal = escapeHtml(prefill.namaProduk || '');
+        const qtyVal = prefill.jumlah !== undefined && prefill.jumlah !== '' ? Number(prefill.jumlah) : 1;
+        const priceVal = prefill.unitPrice !== undefined && prefill.unitPrice !== '' ? Number(prefill.unitPrice) : '';
+        const hppVal = prefill.manualHpp !== undefined && prefill.manualHpp !== '' ? Number(prefill.manualHpp) : '';
+        row.innerHTML = `
+            <div>
+                <span class="mini-lbl">SKU</span>
+                <input type="text" class="input off-sku" list="offlineSkuDatalist" placeholder="Pilih / ketik SKU" value="${skuVal}" oninput="onOfflineSkuInput(this)">
+            </div>
+            <div>
+                <span class="mini-lbl">Nama Produk</span>
+                <input type="text" class="input off-prod" placeholder="Nama produk" value="${prodVal}" oninput="updateOfflineFormPreview()">
+            </div>
+            <div>
+                <span class="mini-lbl">Qty</span>
+                <input type="number" class="input off-qty" min="1" step="1" value="${qtyVal}" oninput="onOfflineItemValueChange()">
+            </div>
+            <div>
+                <span class="mini-lbl">Harga Jual / pcs</span>
+                <input type="number" class="input off-price" min="0" step="1" placeholder="Rp 0" value="${priceVal}" oninput="onOfflineItemValueChange()">
+            </div>
+            <div>
+                <span class="mini-lbl">Modal / pcs (opsional)</span>
+                <input type="number" class="input off-hpp" min="0" step="1" placeholder="Auto HPP" value="${hppVal}" oninput="updateOfflineFormPreview()">
+            </div>
+            <div>
+                <button type="button" class="offline-item-rm" title="Hapus baris item" onclick="removeOfflineItemRow(this)">&times;</button>
+            </div>
+        `;
+        container.appendChild(row);
+        refreshOfflineRowHppPlaceholder(row);
+        updateOfflineFormPreview();
+    }
+
+    function removeOfflineItemRow(btn) {
+        const container = document.getElementById('offlineItemsContainer');
+        if (!container) return;
+        const row = btn.closest('.offline-item-row');
+        if (container.children.length <= 1) {
+            if (row) {
+                row.querySelectorAll('input').forEach(inp => { inp.value = inp.classList.contains('off-qty') ? '1' : ''; });
+                refreshOfflineRowHppPlaceholder(row);
+            }
+        } else if (row) {
+            row.remove();
+        }
+        onOfflineItemValueChange();
+    }
+
+    function refreshOfflineRowHppPlaceholder(row) {
+        if (!row) return;
+        const skuVal = row.querySelector('.off-sku')?.value || '';
+        const hppInput = row.querySelector('.off-hpp');
+        if (!hppInput) return;
+        const ts = getOfflineFormTimestamp();
+        const dbHpp = skuVal.trim() ? getHPPAtDate(cleanSKU(skuVal), ts) : undefined;
+        hppInput.placeholder = dbHpp !== undefined ? `Auto: Rp ${Number(dbHpp).toLocaleString('id-ID')}` : 'Isi modal / pcs';
+    }
+
+    function onOfflineSkuInput(inputEl) {
+        const row = inputEl.closest('.offline-item-row');
+        if (!row) return;
+        const skuClean = cleanSKU(inputEl.value);
+        const prodInput = row.querySelector('.off-prod');
+        if (skuClean && prodInput && !prodInput.value.trim()) {
+            const catalog = getKnownSkuCatalog();
+            if (catalog[skuClean] && catalog[skuClean].namaProduk) {
+                prodInput.value = catalog[skuClean].namaProduk;
+            }
+        }
+        refreshOfflineRowHppPlaceholder(row);
+        updateOfflineFormPreview();
+    }
+
+    function onOfflineItemValueChange() {
+        const rows = document.querySelectorAll('#offlineItemsContainer .offline-item-row');
+        let sumPrice = 0;
+        let hasAnyUnitPrice = false;
+        rows.forEach(row => {
+            const qty = Math.max(0, Number(row.querySelector('.off-qty')?.value) || 0);
+            const rawPrice = row.querySelector('.off-price')?.value;
+            if (rawPrice !== '' && rawPrice !== undefined && !isNaN(Number(rawPrice))) {
+                hasAnyUnitPrice = true;
+                sumPrice += qty * Number(rawPrice);
+            }
+        });
+        const totalEl = document.getElementById('offlineTotalBayar');
+        if (totalEl && hasAnyUnitPrice && !offlineTotalManuallyEdited) {
+            totalEl.value = Math.round(sumPrice);
+        }
+        updateOfflineFormPreview();
+    }
+
+    function onOfflineManualTotalInput() {
+        offlineTotalManuallyEdited = true;
+        updateOfflineFormPreview();
+    }
+
+    function collectOfflineFormItems() {
+        const rows = document.querySelectorAll('#offlineItemsContainer .offline-item-row');
+        const items = [];
+        rows.forEach(row => {
+            const sku = (row.querySelector('.off-sku')?.value || '').trim();
+            const namaProduk = (row.querySelector('.off-prod')?.value || '').trim();
+            const jumlah = Math.max(1, parseInt(row.querySelector('.off-qty')?.value, 10) || 1);
+            const rawPrice = (row.querySelector('.off-price')?.value || '').trim();
+            const rawHpp = (row.querySelector('.off-hpp')?.value || '').trim();
+            if (!sku && !namaProduk && rawPrice === '' && rawHpp === '') return;
+            const item = {
+                sku: sku,
+                namaProduk: namaProduk || (sku ? sku : 'Produk Offline'),
+                jumlah: jumlah
+            };
+            if (rawPrice !== '' && !isNaN(Number(rawPrice))) item.unitPrice = Number(rawPrice);
+            if (rawHpp !== '' && !isNaN(Number(rawHpp))) item.manualHpp = Number(rawHpp);
+            items.push(item);
+        });
+        return items;
+    }
+
+    function updateOfflineFormPreview() {
+        const ts = getOfflineFormTimestamp();
+        const items = collectOfflineFormItems();
+        let totalQty = 0;
+        let totalHpp = 0;
+        let missingHpp = false;
+        items.forEach(it => {
+            totalQty += it.jumlah;
+            const hppUnit = it.manualHpp !== undefined ? it.manualHpp : getHPPAtDate(cleanSKU(it.sku), ts);
+            if (hppUnit !== undefined && !isNaN(hppUnit)) totalHpp += hppUnit * it.jumlah;
+            else missingHpp = true;
+        });
+        const totalOmzet = Math.max(0, Number(document.getElementById('offlineTotalBayar')?.value) || 0);
+        const statusVal = document.getElementById('offlineStatus')?.value || 'Selesai';
+        const isCancelled = statusVal === 'Dibatalkan';
+        const laba = isCancelled ? 0 : (totalOmzet - totalHpp);
+
+        const qEl = document.getElementById('offlinePrevQty');
+        const oEl = document.getElementById('offlinePrevOmzet');
+        const hEl = document.getElementById('offlinePrevHpp');
+        const lEl = document.getElementById('offlinePrevLaba');
+        if (qEl) qEl.innerText = `${totalQty} pcs`;
+        if (oEl) oEl.innerText = fmtRupiah(isCancelled ? 0 : totalOmzet);
+        if (hEl) hEl.innerText = isCancelled ? fmtRupiah(0) : (fmtRupiah(totalHpp) + (missingHpp ? ' *' : ''));
+        if (lEl) {
+            lEl.innerText = isCancelled ? fmtRupiah(0) : fmtRupiah(laba);
+            lEl.style.color = laba >= 0 ? 'var(--green)' : 'var(--red)';
+        }
+    }
+
+    function generateOfflineOrderNo(dateStr) {
+        const ymd = (dateStr || toLocalYMD(new Date())).replace(/-/g, '');
+        const persisted = loadPersistedOrders();
+        for (let seq = 1; seq <= 9999; seq++) {
+            const candidate = `OFF-${ymd}-${String(seq).padStart(3, '0')}`;
+            if (!persisted[candidate]) return candidate;
+        }
+        return `OFF-${ymd}-${Date.now().toString().slice(-4)}`;
+    }
+
+    function resetOfflineForm() {
+        offlineTotalManuallyEdited = false;
+        const editId = document.getElementById('offlineEditId');
+        if (editId) editId.value = '';
+        const title = document.getElementById('offlineFormTitle');
+        if (title) title.innerText = 'Tambah Pesanan Offline';
+        const badge = document.getElementById('offlineEditBadge');
+        if (badge) badge.style.display = 'none';
+        const submitBtn = document.getElementById('offlineSubmitBtn');
+        if (submitBtn) submitBtn.innerText = 'Simpan Pesanan Offline';
+        const dateEl = document.getElementById('offlineDate');
+        if (dateEl) dateEl.value = toLocalYMD(new Date());
+        const custEl = document.getElementById('offlineCustomer');
+        if (custEl) custEl.value = '';
+        const statusEl = document.getElementById('offlineStatus');
+        if (statusEl) statusEl.value = 'Selesai';
+        const noEl = document.getElementById('offlineOrderNo');
+        if (noEl) noEl.value = '';
+        const totalEl = document.getElementById('offlineTotalBayar');
+        if (totalEl) totalEl.value = '';
+        const resiEl = document.getElementById('offlineResi');
+        if (resiEl) resiEl.value = '';
+        const notesEl = document.getElementById('offlineNotes');
+        if (notesEl) notesEl.value = '';
+        const container = document.getElementById('offlineItemsContainer');
+        if (container) {
+            container.innerHTML = '';
+            addOfflineItemRow();
+        }
+        updateOfflineFormPreview();
+    }
+
+    function submitOfflineOrder(event) {
+        event.preventDefault();
+        const fb = document.getElementById('offlineFormFeedback');
+        const dateStr = document.getElementById('offlineDate')?.value || '';
+        const parsedDate = parseLocalYMD(dateStr);
+        if (!parsedDate) {
+            if (fb) { fb.style.color = 'var(--red)'; fb.innerText = 'Tanggal pesanan wajib diisi.'; }
+            return;
+        }
+
+        const items = collectOfflineFormItems();
+        if (items.length === 0) {
+            if (fb) { fb.style.color = 'var(--red)'; fb.innerText = 'Isi minimal 1 item produk atau SKU terlebih dahulu.'; }
+            return;
+        }
+
+        const totalBayar = Number(document.getElementById('offlineTotalBayar')?.value);
+        if (isNaN(totalBayar) || totalBayar < 0) {
+            if (fb) { fb.style.color = 'var(--red)'; fb.innerText = 'Total penjualan harus berupa angka valid.'; }
+            return;
+        }
+
+        const editId = (document.getElementById('offlineEditId')?.value || '').trim();
+        let noPesanan = (document.getElementById('offlineOrderNo')?.value || '').trim();
+        if (!noPesanan) noPesanan = editId || generateOfflineOrderNo(dateStr);
+
+        const persistedOrders = loadPersistedOrders();
+        if (!editId && persistedOrders[noPesanan]) {
+            if (fb) { fb.style.color = 'var(--red)'; fb.innerText = `No. Pesanan "${noPesanan}" sudah ada. Kosongkan agar dibuat otomatis atau pakai nomor lain.`; }
+            return;
+        }
+        if (editId && editId !== noPesanan && persistedOrders[noPesanan]) {
+            if (fb) { fb.style.color = 'var(--red)'; fb.innerText = `No. Pesanan "${noPesanan}" sudah dipakai pesanan lain.`; }
+            return;
+        }
+
+        const statusVal = document.getElementById('offlineStatus')?.value || 'Selesai';
+        const isCancelled = statusVal === 'Dibatalkan';
+        const isLunas = statusVal === 'Selesai';
+        const customer = (document.getElementById('offlineCustomer')?.value || '').trim() || 'Offline';
+        const resi = (document.getElementById('offlineResi')?.value || '').trim() || '-';
+        const notes = (document.getElementById('offlineNotes')?.value || '').trim();
+        const ts = new Date(parsedDate.getFullYear(), parsedDate.getMonth(), parsedDate.getDate(), 12, 0, 0).getTime();
+
+        if (editId && editId !== noPesanan) {
+            delete persistedOrders[editId];
+        }
+
+        persistedOrders[noPesanan] = {
+            platform: "Offline",
+            isOffline: true,
+            noPesanan: noPesanan,
+            status: statusVal,
+            isCancelled: isCancelled,
+            hasReturnSignal: false,
+            items: items,
+            resi: resi,
+            ekspedisi: resi,
+            timestamp: ts,
+            keterangan: notes,
+            omset: isCancelled ? 0 : (isLunas ? totalBayar : ""),
+            gmv: totalBayar,
+            namaToko: customer
+        };
+
+        savePersisted(persistedOrders, loadPersistedAdSpend());
+        loadFromStorage();
+
+        // Arahkan periode aktif ke tanggal pesanan offline yg baru disimpan biar langsung terlihat
+        periodState.refDate = new Date(ts);
+        filterByPeriod();
+
+        resetOfflineForm();
+        if (fb) {
+            fb.style.color = 'var(--green)';
+            fb.innerText = editId
+                ? `Pesanan offline ${noPesanan} berhasil diperbarui & tersinkron ke dashboard.`
+                : `Pesanan offline ${noPesanan} berhasil ditambahkan & tersinkron ke dashboard.`;
+        }
+    }
+
+    function editOfflineOrder(noPesanan) {
+        const persisted = loadPersistedOrders();
+        const p = persisted[noPesanan];
+        if (!p) return;
+
+        offlineTotalManuallyEdited = true;
+        document.getElementById('offlineEditId').value = p.noPesanan;
+        document.getElementById('offlineFormTitle').innerText = `Edit Pesanan Offline: ${p.noPesanan}`;
+        document.getElementById('offlineEditBadge').style.display = 'inline-flex';
+        document.getElementById('offlineSubmitBtn').innerText = 'Simpan Perubahan';
+        document.getElementById('offlineDate').value = toLocalYMD(p.timestamp ? new Date(p.timestamp) : new Date());
+        document.getElementById('offlineCustomer').value = p.namaToko || '';
+        document.getElementById('offlineStatus').value = p.isCancelled ? 'Dibatalkan' : ((p.omset === "" || p.omset === undefined) ? 'Diproses' : 'Selesai');
+        document.getElementById('offlineOrderNo').value = p.noPesanan;
+        document.getElementById('offlineTotalBayar').value = Number(p.gmv || p.omset || 0);
+        document.getElementById('offlineResi').value = (p.resi && p.resi !== '-') ? p.resi : '';
+        document.getElementById('offlineNotes').value = p.keterangan || '';
+
+        const container = document.getElementById('offlineItemsContainer');
+        container.innerHTML = '';
+        const items = Array.isArray(p.items) && p.items.length > 0 ? p.items : [{ sku: '', namaProduk: '', jumlah: 1 }];
+        items.forEach(it => addOfflineItemRow(it));
+        updateOfflineFormPreview();
+        document.getElementById('offlineFormFeedback').innerText = '';
+        document.getElementById('offlineFormCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function markOfflineOrderPaid(noPesanan) {
+        const persisted = loadPersistedOrders();
+        const p = persisted[noPesanan];
+        if (!p) return;
+        const nominal = Number(p.gmv || 0);
+        p.status = 'Selesai';
+        p.isCancelled = false;
+        p.omset = nominal;
+        savePersisted(persisted, loadPersistedAdSpend());
+        const prevRef = periodState.refDate;
+        loadFromStorage();
+        if (prevRef) {
+            periodState.refDate = prevRef;
+            filterByPeriod();
+        }
+    }
+
+    function deleteOfflineOrder(noPesanan) {
+        if (!confirm(`Hapus pesanan offline "${noPesanan}" dari dashboard?`)) return;
+        const persisted = loadPersistedOrders();
+        if (!persisted[noPesanan]) return;
+        delete persisted[noPesanan];
+        savePersisted(persisted, loadPersistedAdSpend());
+        const prevRef = periodState.refDate;
+        loadFromStorage();
+        if (prevRef && allOrders.length > 0) {
+            periodState.refDate = prevRef;
+            filterByPeriod();
+        }
+    }
+
+    function renderOfflineOrdersList() {
+        const bulan = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+        const info = document.getElementById('offlineSummaryInfo');
+        const statsEl = document.getElementById('offlineSummaryStats');
+        const body = document.getElementById('offlineTableBody');
+        if (!info || !body) return;
+
+        const showAll = !!document.getElementById('offlineAllTimeToggle')?.checked;
+        const searchTerm = (document.getElementById('offlineSearchInput')?.value || '').trim().toLowerCase();
+        const statusFilter = document.getElementById('offlineStatusFilter')?.value || 'all';
+
+        let baseList = allOrders.filter(o => o.isOffline || o.platform === 'Offline');
+        let periodLabel = 'Semua Periode';
+        if (!showAll && periodState.refDate) {
+            const { start, end } = getPeriodRange(periodState.granularity, periodState.refDate);
+            const startT = start.getTime(), endT = end.getTime();
+            baseList = baseList.filter(o => o.timestamp >= startT && o.timestamp < endT);
+            periodLabel = formatPeriodLabel(periodState.granularity, periodState.refDate);
+        }
+        if (tokoFilter !== 'all') {
+            baseList = baseList.filter(o => (o.namaToko || '(Tanpa Label)') === tokoFilter);
+        }
+
+        baseList.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+        const lunasList = baseList.filter(o => !o.isCancelled && !o.isPending);
+        const pendingList = baseList.filter(o => !o.isCancelled && o.isPending);
+        const totalQtyBase = baseList.reduce((a, o) => a + (o.items || []).reduce((s, it) => s + (Number(it.jumlah) || 0), 0), 0);
+        const totalOmsetBase = lunasList.reduce((a, o) => a + (Number(o.omset) || 0), 0);
+        const pendingGmvBase = pendingList.reduce((a, o) => a + (Number(o.gmv) || 0), 0);
+        const totalHppBase = lunasList.reduce((a, o) => a + (Number(o.hpp) || 0), 0);
+        const totalLabaBase = lunasList.reduce((a, o) => a + (o.labaKnown ? (Number(o.laba) || 0) : 0), 0);
+
+        if (statsEl) {
+            statsEl.innerHTML = [
+                {
+                    lbl: `Total Offline (${periodLabel})`,
+                    val: baseList.length.toLocaleString('id-ID'),
+                    cls: 'navy',
+                    sub: `${totalQtyBase.toLocaleString('id-ID')} pcs • ${lunasList.length} lunas, ${pendingList.length} belum lunas`
+                },
+                {
+                    lbl: 'Penjualan Lunas',
+                    val: fmtRupiah(totalOmsetBase),
+                    cls: 'green',
+                    sub: pendingList.length > 0 ? `Belum lunas: ${fmtRupiah(pendingGmvBase)}` : 'Semua transaksi sudah lunas'
+                },
+                {
+                    lbl: 'Laba Kotor Offline',
+                    val: fmtRupiah(totalLabaBase),
+                    cls: totalLabaBase >= 0 ? 'blue' : 'red',
+                    sub: `Total HPP lunas: ${fmtRupiah(totalHppBase)}`
+                }
+            ].map(c => `
+                <div class="stat-card ${c.cls}">
+                    <div class="card-top"><div class="lbl">${escapeHtml(c.lbl)}</div></div>
+                    <div class="val">${c.val}</div>
+                    <div class="sub">${escapeHtml(c.sub)}</div>
+                </div>`).join('');
+        }
+
+        info.innerText = baseList.length > 0
+            ? `— ${baseList.length} pesanan offline (${periodLabel})`
+            : `— belum ada pesanan offline (${periodLabel})`;
+        info.style.color = baseList.length > 0 ? 'var(--green)' : 'var(--muted)';
+
+        const filtered = baseList.filter(o => {
+            if (statusFilter === 'lunas' && (o.isCancelled || o.isPending)) return false;
+            if (statusFilter === 'pending' && (o.isCancelled || !o.isPending)) return false;
+            if (statusFilter === 'batal' && !o.isCancelled) return false;
+            if (!searchTerm) return true;
+            const itemsMatch = (o.items || []).some(it =>
+                String(it.sku || '').toLowerCase().includes(searchTerm) ||
+                String(it.namaProduk || '').toLowerCase().includes(searchTerm)
+            );
+            return itemsMatch ||
+                String(o.noPesanan || '').toLowerCase().includes(searchTerm) ||
+                String(o.namaToko || '').toLowerCase().includes(searchTerm) ||
+                String(o.keterangan || '').toLowerCase().includes(searchTerm) ||
+                String(o.resi || '').toLowerCase().includes(searchTerm);
+        });
+
+        if (filtered.length === 0) {
+            body.innerHTML = `<tr><td colspan="8" class="empty-note">${baseList.length === 0 ? `Belum ada pesanan offline pada ${escapeHtml(periodLabel)}. Isi form di atas untuk menambahkan.` : 'Tidak ada pesanan offline yang cocok dengan filter.'}</td></tr>`;
+            return;
+        }
+
+        body.innerHTML = filtered.map(o => {
+            const d = new Date(o.timestamp);
+            const tgl = o.timestamp ? `${d.getDate()} ${bulan[d.getMonth()]} ${d.getFullYear()}` : '-';
+            const safeNo = escapeHtml(o.noPesanan);
+            const jsNo = JSON.stringify(o.noPesanan).replace(/"/g, '&quot;');
+            const tokoPart = o.namaToko ? `<div style="font-size:11px; color:var(--text-2); margin-top:2px;">${escapeHtml(o.namaToko)}</div>` : '';
+            const notePart = o.keterangan ? `<div style="font-size:11px; color:var(--muted); margin-top:1px;">${escapeHtml(o.keterangan)}</div>` : '';
+            const statusPill = o.isCancelled
+                ? `<span class="offline-status-pill batal">Dibatalkan</span>`
+                : (o.isPending
+                    ? `<span class="offline-status-pill pending">Belum Lunas</span>`
+                    : `<span class="offline-status-pill lunas">Lunas</span>`);
+            const omsetDisplay = o.isCancelled
+                ? `<span style="color:var(--muted);">Rp 0</span>`
+                : (o.isPending
+                    ? `<span style="color:#b45309;" title="Belum Lunas">${fmtRupiah(o.gmv)}</span><div style="font-size:10.5px; color:var(--muted);">Tempo/COD</div>`
+                    : `<b>${fmtRupiah(o.omset)}</b>`);
+            const labaDisplay = o.isCancelled || o.isPending
+                ? `<span style="color:var(--muted);">-</span>`
+                : (o.labaKnown
+                    ? `<span style="font-weight:600; color:${o.laba >= 0 ? 'var(--green)' : 'var(--red)'};">${fmtRupiah(o.laba)}</span>`
+                    : `<span style="color:var(--amber); font-size:11.5px;">HPP belum lengkap</span>`);
+            const lunasBtn = (!o.isCancelled && o.isPending)
+                ? `<button type="button" class="btn-outline btn-sm" style="padding:4px 8px; font-size:11.5px; color:var(--green); border-color:#bbf7d0;" onclick="markOfflineOrderPaid(${jsNo})">Lunas</button>`
+                : '';
+
+            return `<tr>
+                <td><b>${safeNo}</b>${tokoPart}${notePart}</td>
+                <td>${tgl}</td>
+                <td>${formatReturItemsHtml(o)}</td>
+                <td style="text-align:right; font-variant-numeric:tabular-nums;">${omsetDisplay}</td>
+                <td style="text-align:right; font-variant-numeric:tabular-nums;">${fmtRupiah(o.hpp)}</td>
+                <td style="text-align:right; font-variant-numeric:tabular-nums;">${labaDisplay}</td>
+                <td>${statusPill}</td>
+                <td>
+                    <div class="offline-row-actions">
+                        ${lunasBtn}
+                        <button type="button" class="btn-ghost" onclick="editOfflineOrder(${jsNo})">Edit</button>
+                        <button type="button" class="btn-ghost" style="color:var(--red);" onclick="deleteOfflineOrder(${jsNo})">Hapus</button>
+                    </div>
+                </td>
+            </tr>`;
+        }).join('');
     }
 
     function renderReturList() {
@@ -3155,8 +3840,11 @@
         renderNoSkuList();
         renderAnomaliList();
         renderReturList();
+        renderOfflineOrdersList();
         renderHilangList();
         renderPenarikanList();
+        populateOfflineSkuDatalist();
+        initOfflineFormIfEmpty();
 
         const msg = document.getElementById('statusMsg');
         msg.className = statusClass;
@@ -3181,14 +3869,22 @@
         allUnclassifiedEntries = Object.values(loadPersistedUnclassified());
         allWithdrawals = Object.values(loadPersistedWithdrawals());
         if (Object.keys(persistedOrders).length === 0) {
+            buildOutputsFromPesananMap({});
             filteredOrdersCurrent = [];
+            dashboardData = null;
             renderSkuAnalytics([]);
             renderPreview();
+            renderNoSkuList();
             renderAnomaliList();
             renderReturList();
+            renderOfflineOrdersList();
             renderHilangList();
             renderPenarikanList();
             renderPendingList();
+            populateOfflineSkuDatalist();
+            initOfflineFormIfEmpty();
+            const emptyHome = document.getElementById('emptyHomeState');
+            if (emptyHome) emptyHome.style.display = "block";
             updateGlobalToolbarVisibility();
             updateNavBadges();
             return;
@@ -3805,7 +4501,7 @@
             </div>`;
 
         // --- Tabel per platform ---
-        const dotColor = { "Shopee": "var(--shopee)", "Tiktok": "var(--tiktok2)" };
+        const dotColor = { "Shopee": "var(--shopee)", "Tiktok": "var(--tiktok2)", "Offline": "var(--green)" };
         let rowsHtml = Object.keys(d.platform).map(plat => {
             let s = d.platform[plat];
             let sharePct = (s.orders / total * 100).toFixed(0);

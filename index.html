@@ -731,6 +731,10 @@
 
                     <div class="upload-actions">
                         <button class="btn-main" onclick="prosesData()">Proses &amp; Gabungkan ke Dashboard</button>
+                        <button type="button" class="btn-danger-ghost" id="btnResetPeriod" onclick="resetPeriodData()">
+                            <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="14" x2="15" y2="20"/><line x1="15" y1="14" x2="9" y2="20"/></svg>
+                            <span id="btnResetPeriodLabel">Hapus Data Periode Ini</span>
+                        </button>
                         <button class="btn-danger-ghost" onclick="resetAllData()">
                             <svg class="ic" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                             Hapus Semua Data Tersimpan
@@ -1605,7 +1609,13 @@
             adF = adF.filter(e => String(e.platform).toLowerCase() === platformFilter.toLowerCase());
         }
         dashboardData = computeDashboardData(ordersF, adF);
-        document.getElementById('periodLabel').innerText = formatPeriodLabel(periodState.granularity, periodState.refDate);
+        const activePeriodLbl = formatPeriodLabel(periodState.granularity, periodState.refDate);
+        document.getElementById('periodLabel').innerText = activePeriodLbl;
+        const resetPeriodLblEl = document.getElementById('btnResetPeriodLabel');
+        if (resetPeriodLblEl) {
+            const extraScope = [platformFilter !== 'all' ? platformFilter : '', tokoFilter !== 'all' ? tokoFilter : ''].filter(Boolean).join(', ');
+            resetPeriodLblEl.innerText = extraScope ? `Hapus Data ${activePeriodLbl} (${extraScope})` : `Hapus Data ${activePeriodLbl}`;
+        }
         renderDashboard();
         renderSalesChart(ordersF, periodState.granularity, start, end);
         renderSkuAnalytics(ordersF);
@@ -2294,39 +2304,86 @@
             if (inTikTokSkip) continue;
 
             if (!headerFound) {
+                // Tolak file Pesanan / Rekap yang tidak sengaja dimasukkan ke slot File Pencairan.
+                // File Pesanan Shopee punya kolom "No. Pesanan" & "Jumlah" (= Qty, bukan uang!) —
+                // kalau tidak ditolak, Qty 1/2/3/5 akan masuk sebagai Omset Bersih Rp 1/2/3/5.
+                const isOrderOrRekapHeader = cellsLow.some(h =>
+                    h === "nama produk" || h === "product name" ||
+                    h === "nomor referensi sku" || h === "sku induk" || h === "seller sku" || h === "sku" ||
+                    h === "no. resi" || h === "tracking id" || h === "nomor resi" ||
+                    h === "opsi pengiriman" || h === "ekspedisi" ||
+                    h === "status pesanan" || h === "order status" ||
+                    h === "omset bersih"
+                );
+                if (isOrderOrRekapHeader) {
+                    return { map, adSpend, adSpendEntries, unclassified, withdrawals, rejectedAsOrderFile: true };
+                }
+
+                // Reset indeks per baris agar tidak kecampur dengan baris ringkasan/metadata di atas tabel
+                let rowNoPesIdx = -1, rowJumlahIdx = -1, rowDateIdx = -1, rowDescPrimary = -1, rowDescFallback = -1, rowStatusIdx = -1;
+                let rowAffiliateIdxs = [];
+                let rowIsTikTok = false;
+                let matchedGenericJumlahOnly = false;
+                let hasSaldoSignal = false;
+
                 // PENCARIAN KOLOM SUPER FLEKSIBEL
                 for (let j = 0; j < row.length; j++) {
                     let cellStr = cellsLow[j];
 
                     if (cellStr.includes("no. pesanan") || cellStr.includes("order/adjustment id") || cellStr.includes("id pesanan/penyesuaian") || cellStr === "order id") {
-                        noPesIdx = j;
-                        if (cellStr.includes("id pesanan/penyesuaian") || cellStr.includes("order/adjustment id")) isTikTokFile = true;
+                        rowNoPesIdx = j;
+                        if (cellStr.includes("id pesanan/penyesuaian") || cellStr.includes("order/adjustment id")) {
+                            rowIsTikTok = true;
+                            hasSaldoSignal = true;
+                        }
                     }
                     if (cellStr === "jumlah" || cellStr === "nominal" || cellStr.includes("total settlement amount") || cellStr.includes("jumlah penyelesaian") || cellStr.includes("settlement amount")) {
                         if (!cellStr.includes("revenue") && !cellStr.includes("refund")) {
-                            jumlahIdx = j;
+                            rowJumlahIdx = j;
+                            if (cellStr === "jumlah") {
+                                matchedGenericJumlahOnly = true;
+                            } else {
+                                matchedGenericJumlahOnly = false;
+                                hasSaldoSignal = true;
+                            }
                         }
                     }
                     if (cellStr.includes("waktu transaksi") || cellStr.includes("tanggal transaksi") || cellStr.includes("order created time") || cellStr.includes("waktu pesanan dibuat") || cellStr.includes("waktu pembayaran") || cellStr.includes("waktu pemesanan")) {
-                        dateIdx = j;
+                        rowDateIdx = j;
+                        if (cellStr.includes("waktu transaksi") || cellStr.includes("tanggal transaksi")) hasSaldoSignal = true;
                     }
                     if (cellStr.includes("deskripsi") || cellStr.includes("description") || cellStr.includes("catatan") || cellStr.includes("remark")) {
-                        descIdxPrimary = j;
+                        rowDescPrimary = j;
                     }
                     if (cellStr.includes("keterangan") || cellStr.includes("jenis transaksi") || cellStr.includes("tipe transaksi") || cellStr.includes("nama transaksi")) {
-                        descIdxFallback = j;
+                        rowDescFallback = j;
+                        if (cellStr.includes("jenis transaksi") || cellStr.includes("tipe transaksi")) hasSaldoSignal = true;
+                    }
+                    if (cellStr.includes("saldo akhir") || cellStr.includes("balance")) {
+                        hasSaldoSignal = true;
                     }
                     if (cellStr === "status") {
-                        statusIdx = j;
+                        rowStatusIdx = j;
                     }
                     if (cellStr.includes("komisi afiliasi") || cellStr.includes("komisi mitra afiliasi") || cellStr.includes("komisi iklan toko afiliasi") ||
                         cellStr.includes("deposit komisi afiliasi") || cellStr.includes("pengembalian dana komisi afiliasi") ||
                         cellStr.includes("komisi iklan toko mitra afiliasi") || cellStr.includes("affiliate commission") ||
                         cellStr.includes("affiliate partner commission") || cellStr.includes("affiliate shop ads commission")) {
-                        affiliateIdxs.push(j);
+                        rowAffiliateIdxs.push(j);
+                        hasSaldoSignal = true;
                     }
                 }
-                if (noPesIdx !== -1 && jumlahIdx !== -1) headerFound = true;
+                if (rowNoPesIdx !== -1 && rowJumlahIdx !== -1 && (!matchedGenericJumlahOnly || hasSaldoSignal)) {
+                    headerFound = true;
+                    noPesIdx = rowNoPesIdx;
+                    jumlahIdx = rowJumlahIdx;
+                    dateIdx = rowDateIdx;
+                    descIdxPrimary = rowDescPrimary;
+                    descIdxFallback = rowDescFallback;
+                    statusIdx = rowStatusIdx;
+                    affiliateIdxs = rowAffiliateIdxs;
+                    isTikTokFile = rowIsTikTok;
+                }
             } else {
 
                 let noPes = cleanID(row[noPesIdx]);
@@ -2402,10 +2459,20 @@
         let adSpendEntriesAll = [];
         let unclassifiedAll = [];
         let withdrawalsAll = [];
+        let rejectedFiles = [];
         for (let i = 0; i < files.length; i++) {
             let sheets = await readExcelAllSheetsRaw(files[i]);
+            let fileRejected = false;
+            let fileHadValidData = false;
             for (let s = 0; s < sheets.length; s++) {
-                let { map: fileMap, adSpend, adSpendEntries, unclassified, withdrawals } = extractSaldo(sheets[s].rows);
+                let { map: fileMap, adSpend, adSpendEntries, unclassified, withdrawals, rejectedAsOrderFile } = extractSaldo(sheets[s].rows);
+                if (rejectedAsOrderFile) {
+                    fileRejected = true;
+                    continue;
+                }
+                if (Object.keys(fileMap).length > 0 || adSpendEntries.length > 0 || (withdrawals && withdrawals.length > 0)) {
+                    fileHadValidData = true;
+                }
                 adSpendTotal.shopee += adSpend.shopee;
                 adSpendTotal.tiktok += adSpend.tiktok;
                 adSpendEntriesAll = adSpendEntriesAll.concat(adSpendEntries);
@@ -2418,8 +2485,11 @@
                     masterMap[key] = fileMap[key];
                 }
             }
+            if (fileRejected && !fileHadValidData) {
+                rejectedFiles.push(files[i].name || `File #${i + 1}`);
+            }
         }
-        return { orderMap: masterMap, adSpend: adSpendTotal, adSpendEntries: adSpendEntriesAll, unclassified: unclassifiedAll, withdrawals: withdrawalsAll };
+        return { orderMap: masterMap, adSpend: adSpendTotal, adSpendEntries: adSpendEntriesAll, unclassified: unclassifiedAll, withdrawals: withdrawalsAll, rejectedFiles };
     }
 
     // ============== PENYIMPANAN LOKAL (localStorage) — biar data nggak hilang saat refresh ==============
@@ -2477,6 +2547,125 @@
         if (unclassifiedMap !== undefined) localStorage.setItem(LS_UNCLASSIFIED, JSON.stringify(unclassifiedMap));
         localStorage.setItem(LS_UPDATED, new Date().toISOString());
         queueSyncToCloud();
+    }
+
+    function resetPeriodData() {
+        if (!periodState.refDate) {
+            alert("Belum ada periode aktif yang dipilih.");
+            return;
+        }
+        const { start, end } = getPeriodRange(periodState.granularity, periodState.refDate);
+        const startT = start.getTime();
+        const endT = end.getTime();
+        const periodLbl = formatPeriodLabel(periodState.granularity, periodState.refDate);
+        const extraScope = [platformFilter !== 'all' ? platformFilter : '', tokoFilter !== 'all' ? tokoFilter : ''].filter(Boolean).join(', ');
+        const scopeDesc = extraScope ? `${periodLbl} (${extraScope})` : periodLbl;
+
+        const persistedOrders = loadPersistedOrders();
+        const persistedPencairan = loadPersistedPencairan();
+        const persistedAdSpend = loadPersistedAdSpend();
+        const persistedUnclassified = loadPersistedUnclassified();
+        const persistedWithdrawals = loadPersistedWithdrawals();
+
+        const orderKeysToDelete = [];
+        let offlineInScope = 0;
+        for (const k in persistedOrders) {
+            const o = persistedOrders[k];
+            if (!o) continue;
+            const ts = Number(o.timestamp) || 0;
+            if (ts < startT || ts >= endT) continue;
+            if (platformFilter !== 'all' && String(o.platform || '').toLowerCase() !== platformFilter.toLowerCase()) continue;
+            if (tokoFilter !== 'all' && (o.namaToko || '(Tanpa Label)') !== tokoFilter) continue;
+            orderKeysToDelete.push(k);
+            if (o.isOffline) offlineInScope++;
+        }
+
+        const pencairanKeysToDelete = [];
+        const deletedOrderSet = new Set(orderKeysToDelete);
+        for (const k in persistedPencairan) {
+            if (deletedOrderSet.has(k)) {
+                pencairanKeysToDelete.push(k);
+                continue;
+            }
+            // Juga cocokkan fuzzy 12-digit awal untuk ID TikTok yang terpotong
+            const matchOrder = orderKeysToDelete.some(ok => ok.length >= 15 && k.length >= 15 && ok.substring(0, 12) === k.substring(0, 12));
+            if (matchOrder) pencairanKeysToDelete.push(k);
+        }
+
+        const adKeysToDelete = [];
+        if (tokoFilter === 'all') {
+            for (const k in persistedAdSpend) {
+                const e = persistedAdSpend[k];
+                if (!e) continue;
+                const ts = Number(e.timestamp) || 0;
+                if (ts < startT || ts >= endT) continue;
+                if (platformFilter !== 'all' && String(e.platform || '').toLowerCase() !== platformFilter.toLowerCase()) continue;
+                adKeysToDelete.push(k);
+            }
+        }
+
+        const unclassKeysToDelete = [];
+        if (platformFilter === 'all' && tokoFilter === 'all') {
+            for (const k in persistedUnclassified) {
+                const e = persistedUnclassified[k];
+                if (!e) continue;
+                const ts = Number(e.timestamp) || 0;
+                if (ts < startT || ts >= endT) continue;
+                unclassKeysToDelete.push(k);
+            }
+        }
+
+        const withdrawalKeysToDelete = [];
+        if (tokoFilter === 'all') {
+            for (const k in persistedWithdrawals) {
+                const w = persistedWithdrawals[k];
+                if (!w) continue;
+                const ts = Number(w.timestamp) || 0;
+                if (ts < startT || ts >= endT) continue;
+                if (platformFilter !== 'all' && String(w.platform || '').toLowerCase() !== platformFilter.toLowerCase()) continue;
+                withdrawalKeysToDelete.push(k);
+            }
+        }
+
+        const totalDelete = orderKeysToDelete.length + pencairanKeysToDelete.length + adKeysToDelete.length + unclassKeysToDelete.length + withdrawalKeysToDelete.length;
+        if (totalDelete === 0) {
+            alert(`Tidak ada data pada periode "${scopeDesc}" untuk dihapus.`);
+            return;
+        }
+
+        const summaryLines = [];
+        if (orderKeysToDelete.length > 0) {
+            const offNote = offlineInScope > 0 ? ` (termasuk ${offlineInScope} pesanan offline)` : '';
+            summaryLines.push(`• ${orderKeysToDelete.length.toLocaleString('id-ID')} pesanan${offNote}`);
+        }
+        if (pencairanKeysToDelete.length > 0) summaryLines.push(`• ${pencairanKeysToDelete.length.toLocaleString('id-ID')} data pencairan terkait`);
+        if (adKeysToDelete.length > 0) summaryLines.push(`• ${adKeysToDelete.length.toLocaleString('id-ID')} transaksi biaya iklan`);
+        if (withdrawalKeysToDelete.length > 0) summaryLines.push(`• ${withdrawalKeysToDelete.length.toLocaleString('id-ID')} riwayat penarikan dana`);
+        if (unclassKeysToDelete.length > 0) summaryLines.push(`• ${unclassKeysToDelete.length.toLocaleString('id-ID')} transaksi tidak terklasifikasi`);
+
+        const ok = confirm(
+            `Hapus data pada periode ${scopeDesc}?\n\n` +
+            `Yang akan dihapus:\n${summaryLines.join('\n')}\n\n` +
+            `Data bulan/periode lain, HPP, koreksi SKU, dan checklist retur TIDAK ikut terhapus.`
+        );
+        if (!ok) return;
+
+        orderKeysToDelete.forEach(k => delete persistedOrders[k]);
+        pencairanKeysToDelete.forEach(k => delete persistedPencairan[k]);
+        adKeysToDelete.forEach(k => delete persistedAdSpend[k]);
+        unclassKeysToDelete.forEach(k => delete persistedUnclassified[k]);
+        withdrawalKeysToDelete.forEach(k => delete persistedWithdrawals[k]);
+
+        localStorage.setItem(LS_PENCAIRAN, JSON.stringify(persistedPencairan));
+        localStorage.setItem(LS_WITHDRAWALS, JSON.stringify(persistedWithdrawals));
+        savePersisted(persistedOrders, persistedAdSpend, persistedUnclassified);
+
+        loadFromStorage();
+        const msg = document.getElementById('statusMsg');
+        if (msg) {
+            msg.className = "success";
+            msg.innerText = `🗑️ Data periode ${scopeDesc} berhasil dihapus (${orderKeysToDelete.length} pesanan, ${pencairanKeysToDelete.length} pencairan, ${adKeysToDelete.length} iklan). Data periode lain tetap aman — silakan upload ulang file periode ini.`;
+        }
     }
 
     function resetAllData() {
@@ -3860,10 +4049,45 @@
         updateNavBadges();
     }
 
+    // Bersihkan data pencairan palsu yang sebelumnya terlanjur terekam sebesar Qty (mis. Rp 1, Rp 2, Rp 3, Rp 5)
+    // akibat file Pesanan Shopee / Rekap tidak sengaja masuk ke slot File Pencairan.
+    function sanitizeCorruptedQtyOmset(persistedOrders, persistedPencairan) {
+        let cleanedOrders = 0;
+        let cleanedPencairan = 0;
+        for (let key in persistedOrders) {
+            let p = persistedOrders[key];
+            if (!p || p.isOffline) continue;
+            if (p.omset === "" || p.omset === undefined || p.omset === null) continue;
+            let omsetNum = Number(p.omset);
+            let totalQty = (p.items || []).reduce((s, it) => s + (Number(it.jumlah) || 0), 0);
+            if (Number.isFinite(omsetNum) && omsetNum > 0 && omsetNum < 100 && totalQty > 0 && Math.abs(omsetNum - totalQty) < 0.001) {
+                p.omset = "";
+                cleanedOrders++;
+                if (persistedPencairan && persistedPencairan[key]) {
+                    delete persistedPencairan[key];
+                    cleanedPencairan++;
+                }
+            }
+        }
+        if (persistedPencairan) {
+            for (let k in persistedPencairan) {
+                let entry = persistedPencairan[k];
+                if (!entry || entry.omset === undefined || entry.omset === null || entry.omset === "") continue;
+                let omsetNum = Number(entry.omset);
+                if (Number.isFinite(omsetNum) && omsetNum > 0 && omsetNum <= 50 && Number.isInteger(omsetNum)) {
+                    delete persistedPencairan[k];
+                    cleanedPencairan++;
+                }
+            }
+        }
+        return { cleanedOrders, cleanedPencairan };
+    }
+
     // Muat data tersimpan (kalau ada) begitu halaman dibuka
     function loadFromStorage() {
         let persistedOrders = loadPersistedOrders();
         let persistedAdSpend = loadPersistedAdSpend();
+        let persistedPencairan = loadPersistedPencairan();
         skuOverrides = loadSkuOverrides();
         returConfirmations = loadReturConfirmations();
         allUnclassifiedEntries = Object.values(loadPersistedUnclassified());
@@ -3890,12 +4114,20 @@
             return;
         }
 
+        const { cleanedOrders, cleanedPencairan } = sanitizeCorruptedQtyOmset(persistedOrders, persistedPencairan);
+        if (cleanedOrders > 0 || cleanedPencairan > 0) {
+            localStorage.setItem(LS_ORDERS, JSON.stringify(persistedOrders));
+            localStorage.setItem(LS_PENCAIRAN, JSON.stringify(persistedPencairan));
+            queueSyncToCloud();
+        }
+
         allAdSpendEntries = Object.values(persistedAdSpend);
         buildOutputsFromPesananMap(persistedOrders);
 
         let lastUpdated = localStorage.getItem(LS_UPDATED);
         let lastUpdatedStr = lastUpdated ? new Date(lastUpdated).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-';
-        showDashboardFromCurrentData(`Menampilkan data tersimpan (${allOrders.length} pesanan). Terakhir diupdate: ${lastUpdatedStr}.`, "info");
+        let cleanNote = cleanedOrders > 0 ? ` 🧹 ${cleanedOrders} pesanan dengan omset tidak valid (= Qty, Rp 1–Rp 50) otomatis dibersihkan menjadi Belum Cair & disinkronkan.` : '';
+        showDashboardFromCurrentData(`Menampilkan data tersimpan (${allOrders.length} pesanan). Terakhir diupdate: ${lastUpdatedStr}.${cleanNote}`, cleanedOrders > 0 ? "success" : "info");
     }
 
     // Cocokkan No. Pesanan ke data pencairan — termasuk fuzzy match 12 digit awal khusus TikTok
@@ -3930,7 +4162,7 @@
         msg.innerText = "Memproses data pesanan dan pencairan...";
 
         try {
-            const { orderMap: masterSaldoMap, adSpend, adSpendEntries, unclassified, withdrawals } = await getCombinedSaldo(fSaldoFiles);
+            const { orderMap: masterSaldoMap, adSpend, adSpendEntries, unclassified, withdrawals, rejectedFiles } = await getCombinedSaldo(fSaldoFiles);
             let newPesananMap = {};
 
             // Simpan pencairan per-order ke penyimpanan permanen (yang baru menimpa yang lama).
@@ -4190,11 +4422,14 @@
             } else if (pencairanBerubah > 0) {
                 pencairanText = ` ${pencairanBerubah} pesanan langsung terisi pencairannya dari data pencairan yang sudah tersimpan sebelumnya.`;
             }
+            let rejectedText = (rejectedFiles && rejectedFiles.length > 0)
+                ? ` ⚠️ File dilewati di slot Pencairan karena terdeteksi sebagai file Pesanan/Rekap (bukan file Pencairan): ${rejectedFiles.join(', ')}. Masukkan file pesanan di kotak "File Pesanan".`
+                : '';
             let auditText = skippedRowsNoId > 0 ? ` ⚠️ ${skippedRowsNoId} dari ${totalRowsSeen} baris di file pesanan DILEWATI karena tidak ada No. Pesanan (baris kosong/rusak) — cek file asli kalau ini nggak sesuai ekspektasi.` : (totalRowsSeen > 0 ? ` Semua ${totalRowsSeen} baris di file pesanan berhasil diidentifikasi (0 dilewati).` : '');
 
             showDashboardFromCurrentData(
-                `${pesanText}${pencairanText}${auditText} Total sekarang: ${allOrders.length} pesanan (${totalItemLines} baris SKU), ${hppMatched} baris cocok dengan data HPP.`,
-                "success"
+                `${pesanText}${pencairanText}${rejectedText}${auditText} Total sekarang: ${allOrders.length} pesanan (${totalItemLines} baris SKU), ${hppMatched} baris cocok dengan data HPP.`,
+                (rejectedFiles && rejectedFiles.length > 0) ? "info" : "success"
             );
 
         } catch (error) {
@@ -4976,8 +5211,26 @@
         }).join('') + (rowsToPreview.length > 5 ? `<tr><td colspan="${KOLOM_ADV_DIQI.length}" style="text-align:center; background:var(--bg-soft); color:var(--muted);">... dan ${rowsToPreview.length - 5} baris pesanan lainnya (klik Download Rekap Excel untuk export lengkap) ...</td></tr>` : "");
     }
 
+    function getActiveFilteredFinalData() {
+        if (filteredOrdersCurrent && filteredOrdersCurrent.length > 0) {
+            const activeIds = new Set(filteredOrdersCurrent.map(o => o.noPesanan));
+            return finalData.filter(r => activeIds.has(r["No. Pesanan"]));
+        }
+        if (allOrders.length > 0 && periodState.refDate) {
+            return [];
+        }
+        return finalData;
+    }
+
     function downloadExcel() {
-        const ws = XLSX.utils.json_to_sheet(finalData, { header: KOLOM_ADV_DIQI });
+        const periodLbl = (document.getElementById('periodLabel')?.innerText || 'semua-periode').trim();
+        const rowsFiltered = getActiveFilteredFinalData();
+        if (rowsFiltered.length === 0) {
+            alert(`Tidak ada data pesanan pada periode "${periodLbl}" untuk diunduh.`);
+            return;
+        }
+        const rowsForExport = rowsFiltered.map((r, idx) => Object.assign({}, r, { "No.": idx + 1 }));
+        const ws = XLSX.utils.json_to_sheet(rowsForExport, { header: KOLOM_ADV_DIQI });
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "ADV DIQI");
         const skuRows = buildSkuExportRows(filteredOrdersCurrent.length > 0 || periodState.refDate ? filteredOrdersCurrent : allOrders);
@@ -4985,7 +5238,11 @@
             const wsSku = XLSX.utils.json_to_sheet(skuRows);
             XLSX.utils.book_append_sheet(wb, wsSku, "Profit Per SKU");
         }
-        XLSX.writeFile(wb, "rekap data.xls");
+        const parts = [periodLbl];
+        if (platformFilter !== 'all') parts.push(platformFilter);
+        if (tokoFilter !== 'all') parts.push(tokoFilter);
+        const slug = parts.join('-').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'rekap';
+        XLSX.writeFile(wb, `rekap-data-${slug}.xlsx`);
     }
 
     function downloadTemplateHPP() {
@@ -5022,7 +5279,9 @@
     }
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
         window.addEventListener('load', () => {
-            navigator.serviceWorker.register('/sw.js').catch(() => {});
+            navigator.serviceWorker.register('/sw.js').then(reg => {
+                if (reg && reg.update) reg.update().catch(() => {});
+            }).catch(() => {});
         });
     }
 </script>

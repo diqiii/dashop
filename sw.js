@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dashop-shell-v1';
+const CACHE_NAME = 'dashop-shell-v2';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -35,10 +35,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for same-origin pages/assets so Cloudflare Pages updates take effect immediately
+  // Network-first (bypass HTTP cache) for same-origin pages/assets so Cloudflare Pages updates take effect immediately
   if (url.origin === self.location.origin) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res && res.status === 200 && res.type === 'basic') {
             const copy = res.clone();

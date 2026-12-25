@@ -1825,8 +1825,8 @@
     }
 
     function saveHPPToCache() {
-        localStorage.setItem('hppCacheData', JSON.stringify(hppVersions));
-        localStorage.setItem('hppCacheUpdatedAt', new Date().toISOString());
+        safeLocalStorageSet('hppCacheData', JSON.stringify(hppVersions));
+        safeLocalStorageSet('hppCacheUpdatedAt', new Date().toISOString());
         updateHPPStatusUI();
         const historyView = document.getElementById('hppHistoryView');
         if (historyView && historyView.style.display !== "none") renderHPPHistoryTable();
@@ -2020,15 +2020,15 @@
     }
 
     function applyCloudDataToLocalStorage(data) {
-        // Tulis ulang localStorage persis format yang sudah dipakai fungsi-fungsi lain di tools ini,
-        // supaya seluruh logic pemrosesan/perhitungan yang sudah ada TIDAK perlu diubah sama sekali.
-        localStorage.setItem(LS_ORDERS, JSON.stringify(data.orders || {}));
-        localStorage.setItem(LS_ADSPEND, JSON.stringify(data.adSpend || {}));
-        localStorage.setItem(LS_UNCLASSIFIED, JSON.stringify(data.unclassified || {}));
-        localStorage.setItem(LS_PENCAIRAN, JSON.stringify(data.pencairan || {}));
-        localStorage.setItem('hppCacheData', JSON.stringify(data.hppVersions || []));
-        localStorage.setItem(LS_SKU_OVERRIDE, JSON.stringify(data.skuOverrides || {}));
-        localStorage.setItem(LS_RETUR_CONFIRM, JSON.stringify(data.returConfirmations || {}));
+        // Simpan ke memoryStore + IndexedDB (kuota besar) + localStorage (aman dari QuotaExceededError),
+        // supaya seluruh logic pemrosesan/perhitungan tetap jalan mulus meski pesanan > 5 MB.
+        storeSetObject(LS_ORDERS, data.orders || {});
+        storeSetObject(LS_ADSPEND, data.adSpend || {});
+        storeSetObject(LS_UNCLASSIFIED, data.unclassified || {});
+        storeSetObject(LS_PENCAIRAN, data.pencairan || {});
+        safeLocalStorageSet('hppCacheData', JSON.stringify(data.hppVersions || []));
+        storeSetObject(LS_SKU_OVERRIDE, data.skuOverrides || {});
+        storeSetObject(LS_RETUR_CONFIRM, data.returConfirmations || {});
     }
 
     async function pushToCloud() {
@@ -2078,6 +2078,7 @@
             console.error('Gagal ambil data dari cloud, pakai cache lokal:', e);
             updateSyncBadge('error');
             if (e.status === 401) { showLoginGate(); return; }
+            await hydrateMemoryStoreFromIdb();
         }
         loadHPPFromCache();
         loadFromStorage();
@@ -2492,7 +2493,11 @@
         return { orderMap: masterMap, adSpend: adSpendTotal, adSpendEntries: adSpendEntriesAll, unclassified: unclassifiedAll, withdrawals: withdrawalsAll, rejectedFiles };
     }
 
-    // ============== PENYIMPANAN LOKAL (localStorage) — biar data nggak hilang saat refresh ==============
+    // ============== PENYIMPANAN LOKAL (Memory + IndexedDB + safe localStorage) ==============
+    // localStorage browser punya batas ketat ~5 MB — kalau pesanan sudah ribuan (>7.500 order),
+    // JSON-nya gampang kena QuotaExceededError. Solusinya: memoryStore sebagai sumber baca/tulis
+    // sinkron di runtime, IndexedDB sebagai cache lokal berkuota besar (~ratusan MB), dan
+    // localStorage dipakai best-effort saja (aman, tidak pernah crash saat penuh).
     const LS_ORDERS = 'rekapAdvDiqi_ordersV2';
     const LS_ADSPEND = 'rekapAdvDiqi_adSpendV2';
     const LS_UNCLASSIFIED = 'rekapAdvDiqi_unclassifiedV1';
@@ -2502,36 +2507,139 @@
     const LS_UPDATED = 'rekapAdvDiqi_lastUpdated';
     const LS_PENCAIRAN = 'rekapAdvDiqi_pencairanV1';
 
+    const memoryStore = {};
+    const IDB_NAME = 'dashop_cache_v1';
+    const IDB_STORE = 'kv';
+    let idbPromise = null;
+
+    function openDashopIdb() {
+        if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+        if (idbPromise) return idbPromise;
+        idbPromise = new Promise((resolve) => {
+            try {
+                const req = indexedDB.open(IDB_NAME, 1);
+                req.onupgradeneeded = () => {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => resolve(null);
+            } catch (e) { resolve(null); }
+        });
+        return idbPromise;
+    }
+
+    function idbSet(key, val) {
+        openDashopIdb().then(db => {
+            if (!db) return;
+            try {
+                const tx = db.transaction(IDB_STORE, 'readwrite');
+                tx.objectStore(IDB_STORE).put(val, key);
+            } catch (e) { /* abaikan error IDB */ }
+        });
+    }
+
+    function idbRemove(key) {
+        openDashopIdb().then(db => {
+            if (!db) return;
+            try {
+                const tx = db.transaction(IDB_STORE, 'readwrite');
+                tx.objectStore(IDB_STORE).delete(key);
+            } catch (e) { /* abaikan error IDB */ }
+        });
+    }
+
+    async function hydrateMemoryStoreFromIdb() {
+        const db = await openDashopIdb();
+        if (!db) return;
+        const keys = [LS_ORDERS, LS_ADSPEND, LS_UNCLASSIFIED, LS_WITHDRAWALS, LS_PENCAIRAN, LS_SKU_OVERRIDE, LS_RETUR_CONFIRM];
+        await Promise.all(keys.map(k => new Promise((resolve) => {
+            try {
+                const tx = db.transaction(IDB_STORE, 'readonly');
+                const req = tx.objectStore(IDB_STORE).get(k);
+                req.onsuccess = () => {
+                    if (req.result !== undefined && req.result !== null) memoryStore[k] = req.result;
+                    resolve();
+                };
+                req.onerror = () => resolve();
+            } catch (e) { resolve(); }
+        })));
+    }
+
+    function safeLocalStorageSet(key, strVal) {
+        try {
+            localStorage.setItem(key, strVal);
+            return true;
+        } catch (e) {
+            if (e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014 || String(e).includes('QuotaExceeded'))) {
+                try { localStorage.removeItem(key); } catch (_) {}
+                return false;
+            }
+            console.warn('localStorage gagal simpan key', key, e);
+            return false;
+        }
+    }
+
+    function storeGetObject(key, fallback = {}) {
+        if (Object.prototype.hasOwnProperty.call(memoryStore, key)) return memoryStore[key];
+        try {
+            const raw = localStorage.getItem(key);
+            if (!raw) return fallback;
+            const parsed = JSON.parse(raw) || fallback;
+            memoryStore[key] = parsed;
+            return parsed;
+        } catch (e) {
+            return fallback;
+        }
+    }
+
+    function storeSetObject(key, obj) {
+        const val = obj || {};
+        memoryStore[key] = val;
+        idbSet(key, val);
+        let serialized;
+        try { serialized = JSON.stringify(val); } catch (e) { return false; }
+        // Untuk key besar (orders/pencairan), tetap coba tulis ke localStorage; jika melebihi kuota,
+        // otomatis hapus salinan lama di localStorage tanpa error agar tidak bikin crash.
+        return safeLocalStorageSet(key, serialized);
+    }
+
+    function storeRemove(key) {
+        delete memoryStore[key];
+        idbRemove(key);
+        try { localStorage.removeItem(key); } catch (e) {}
+    }
+
     function loadPersistedOrders() {
-        try { return JSON.parse(localStorage.getItem(LS_ORDERS)) || {}; } catch (e) { return {}; }
+        return storeGetObject(LS_ORDERS, {});
     }
     function loadPersistedAdSpend() {
-        try { return JSON.parse(localStorage.getItem(LS_ADSPEND)) || {}; } catch (e) { return {}; }
+        return storeGetObject(LS_ADSPEND, {});
     }
     function loadPersistedUnclassified() {
-        try { return JSON.parse(localStorage.getItem(LS_UNCLASSIFIED)) || {}; } catch (e) { return {}; }
+        return storeGetObject(LS_UNCLASSIFIED, {});
     }
     function loadPersistedWithdrawals() {
-        try { return JSON.parse(localStorage.getItem(LS_WITHDRAWALS)) || {}; } catch (e) { return {}; }
+        return storeGetObject(LS_WITHDRAWALS, {});
     }
     // Pencairan per-order yang pernah diupload (kunci = No. Pesanan, isi = { omset, date }).
     // Disimpan TERPISAH dari data pesanan, supaya file pencairan boleh diupload DULUAN sebelum
     // file pesanannya ada — nanti otomatis nyambung begitu pesanannya diupload.
     function loadPersistedPencairan() {
-        try { return JSON.parse(localStorage.getItem(LS_PENCAIRAN)) || {}; } catch (e) { return {}; }
+        return storeGetObject(LS_PENCAIRAN, {});
     }
     function loadSkuOverrides() {
-        try { return JSON.parse(localStorage.getItem(LS_SKU_OVERRIDE)) || {}; } catch (e) { return {}; }
+        return storeGetObject(LS_SKU_OVERRIDE, {});
     }
     function saveSkuOverrides(overrides) {
-        localStorage.setItem(LS_SKU_OVERRIDE, JSON.stringify(overrides));
+        storeSetObject(LS_SKU_OVERRIDE, overrides);
         queueSyncToCloud();
     }
     function loadReturConfirmations() {
-        try { return JSON.parse(localStorage.getItem(LS_RETUR_CONFIRM)) || {}; } catch (e) { return {}; }
+        return storeGetObject(LS_RETUR_CONFIRM, {});
     }
     function saveReturConfirmations() {
-        localStorage.setItem(LS_RETUR_CONFIRM, JSON.stringify(returConfirmations));
+        storeSetObject(LS_RETUR_CONFIRM, returConfirmations);
         queueSyncToCloud();
     }
     function toggleReturConfirm(noPesanan, checked) {
@@ -2542,10 +2650,10 @@
         refreshDashboardAfterHPPChange();
     }
     function savePersisted(ordersMap, adSpendMap, unclassifiedMap) {
-        localStorage.setItem(LS_ORDERS, JSON.stringify(ordersMap));
-        localStorage.setItem(LS_ADSPEND, JSON.stringify(adSpendMap));
-        if (unclassifiedMap !== undefined) localStorage.setItem(LS_UNCLASSIFIED, JSON.stringify(unclassifiedMap));
-        localStorage.setItem(LS_UPDATED, new Date().toISOString());
+        storeSetObject(LS_ORDERS, ordersMap);
+        storeSetObject(LS_ADSPEND, adSpendMap);
+        if (unclassifiedMap !== undefined) storeSetObject(LS_UNCLASSIFIED, unclassifiedMap);
+        safeLocalStorageSet(LS_UPDATED, new Date().toISOString());
         queueSyncToCloud();
     }
 
@@ -2656,8 +2764,8 @@
         unclassKeysToDelete.forEach(k => delete persistedUnclassified[k]);
         withdrawalKeysToDelete.forEach(k => delete persistedWithdrawals[k]);
 
-        localStorage.setItem(LS_PENCAIRAN, JSON.stringify(persistedPencairan));
-        localStorage.setItem(LS_WITHDRAWALS, JSON.stringify(persistedWithdrawals));
+        storeSetObject(LS_PENCAIRAN, persistedPencairan);
+        storeSetObject(LS_WITHDRAWALS, persistedWithdrawals);
         savePersisted(persistedOrders, persistedAdSpend, persistedUnclassified);
 
         loadFromStorage();
@@ -2670,12 +2778,12 @@
 
     function resetAllData() {
         if (!confirm("Hapus semua data pesanan & pencairan yang tersimpan? Data HPP, koreksi SKU, dan checklist retur tidak ikut terhapus.")) return;
-        localStorage.removeItem(LS_ORDERS);
-        localStorage.removeItem(LS_ADSPEND);
-        localStorage.removeItem(LS_UNCLASSIFIED);
-        localStorage.removeItem(LS_WITHDRAWALS);
-        localStorage.removeItem(LS_PENCAIRAN);
-        localStorage.removeItem(LS_UPDATED);
+        storeRemove(LS_ORDERS);
+        storeRemove(LS_ADSPEND);
+        storeRemove(LS_UNCLASSIFIED);
+        storeRemove(LS_WITHDRAWALS);
+        storeRemove(LS_PENCAIRAN);
+        try { localStorage.removeItem(LS_UPDATED); } catch (e) {}
         allOrders = []; filteredOrdersCurrent = []; allAdSpendEntries = []; allWithdrawals = []; finalData = []; allUnclassifiedEntries = []; ordersTanpaStatus = []; returList = []; hilangList = [];
         document.getElementById('dashArea').style.display = "none";
         const emptyHome = document.getElementById('emptyHomeState');
@@ -4116,8 +4224,8 @@
 
         const { cleanedOrders, cleanedPencairan } = sanitizeCorruptedQtyOmset(persistedOrders, persistedPencairan);
         if (cleanedOrders > 0 || cleanedPencairan > 0) {
-            localStorage.setItem(LS_ORDERS, JSON.stringify(persistedOrders));
-            localStorage.setItem(LS_PENCAIRAN, JSON.stringify(persistedPencairan));
+            storeSetObject(LS_ORDERS, persistedOrders);
+            storeSetObject(LS_PENCAIRAN, persistedPencairan);
             queueSyncToCloud();
         }
 
@@ -4380,8 +4488,8 @@
             }
 
             if (fSaldoFiles.length > 0) {
-                localStorage.setItem(LS_PENCAIRAN, JSON.stringify(persistedPencairan));
-                localStorage.setItem(LS_WITHDRAWALS, JSON.stringify(persistedWithdrawals));
+                storeSetObject(LS_PENCAIRAN, persistedPencairan);
+                storeSetObject(LS_WITHDRAWALS, persistedWithdrawals);
             }
             allWithdrawals = Object.values(persistedWithdrawals);
 

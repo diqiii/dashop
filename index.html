@@ -548,6 +548,10 @@
                 <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 <span>Install App</span>
             </button>
+            <button type="button" class="nav-ext-link" onclick="openRemoteSyncModal()" style="width:100%; justify-content:flex-start; cursor:pointer; background:#eff6ff; border-color:#bfdbfe; color:#1d4ed8;">
+                <svg class="ic" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                <span>Update Pesanan</span>
+            </button>
             <a class="nav-ext-link" href="modal-kalkulator.html" title="Kalkulator Modal Harian (Scan Resi)">
                 <svg class="ic" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><path d="M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14v4M8 18h.01M12 18h.01"/></svg>
                 <span>Kalkulator Modal</span>
@@ -5392,6 +5396,128 @@
                 if (reg && reg.update) reg.update().catch(() => {});
             }).catch(() => {});
         });
+    }
+</script>
+
+<div id="remoteSyncModal" style="display:none; position:fixed; inset:0; z-index:9998; background:rgba(15,23,42,.5); align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this) closeRemoteSyncModal()">
+    <div style="background:#fff; border-radius:16px; max-width:400px; width:100%; padding:20px; box-shadow:0 20px 45px rgba(15,23,42,.25); font-family:'Inter',-apple-system,sans-serif; color:#0f172a;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h3 style="margin:0; font-size:16px; font-weight:800;">Update Pesanan dari HP</h3>
+            <button type="button" onclick="closeRemoteSyncModal()" style="border:none; background:#f1f5f9; width:30px; height:30px; border-radius:8px; font-size:18px; cursor:pointer; color:#475569;">×</button>
+        </div>
+        <p style="font-size:12.5px; color:#64748b; margin:0 0 12px; line-height:1.45;">
+            Mengirim perintah ke <b>Chrome di PC/Laptop rumah</b> untuk mengekspor pesanan terbaru lalu otomatis mengupload ke Dashop. Pastikan Chrome rumah menyala &amp; login Shopee/TikTok.
+        </p>
+        <div style="display:flex; gap:14px; margin-bottom:14px; font-size:13px; font-weight:600;">
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="rsChkShopee" checked style="width:16px;height:16px;accent-color:#ea580c;"> Shopee</label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="rsChkTiktok" checked style="width:16px;height:16px;accent-color:#0f172a;"> TikTok Shop</label>
+        </div>
+        <div id="rsStatusBox" style="display:none; font-size:12.5px; padding:10px 12px; border-radius:9px; margin-bottom:12px; line-height:1.4; border:1px solid #e2e8f0; background:#f8fafc;"></div>
+        <div style="display:flex; gap:8px;">
+            <button type="button" id="rsStartBtn" onclick="requestRemoteSync()" style="flex:1; background:#2563eb; color:#fff; border:none; padding:11px 14px; border-radius:9px; font-weight:700; font-size:13px; cursor:pointer;">Mulai Update</button>
+            <button type="button" onclick="closeRemoteSyncModal()" style="background:#f1f5f9; color:#334155; border:none; padding:11px 14px; border-radius:9px; font-weight:600; font-size:13px; cursor:pointer;">Tutup</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let _rsPollTimer = null;
+    function openRemoteSyncModal() {
+        const m = document.getElementById('remoteSyncModal');
+        if (!m) return;
+        m.style.display = 'flex';
+        checkRemoteSyncStatus();
+    }
+    function closeRemoteSyncModal() {
+        const m = document.getElementById('remoteSyncModal');
+        if (m) m.style.display = 'none';
+        if (_rsPollTimer) { clearInterval(_rsPollTimer); _rsPollTimer = null; }
+    }
+    function renderRemoteSyncStatus(job) {
+        const box = document.getElementById('rsStatusBox');
+        const btn = document.getElementById('rsStartBtn');
+        if (!box) return;
+        if (!job) {
+            box.style.display = 'none';
+            if (btn) { btn.disabled = false; btn.textContent = 'Mulai Update'; }
+            return;
+        }
+        box.style.display = 'block';
+        const timeStr = job.requestedAt ? new Date(job.requestedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-';
+        if (job.status === 'pending') {
+            box.style.background = '#fffbeb'; box.style.borderColor = '#fde68a'; box.style.color = '#92400e';
+            box.innerHTML = `⏳ <b>Menunggu Chrome rumah...</b> (${timeStr})<br>${job.message || 'Menunggu ekstensi mengambil perintah.'}`;
+            if (btn) { btn.disabled = true; btn.textContent = 'Menunggu...'; }
+        } else if (job.status === 'running') {
+            box.style.background = '#eff6ff'; box.style.borderColor = '#bfdbfe'; box.style.color = '#1e40af';
+            box.innerHTML = `🔄 <b>Sedang berjalan...</b><br>${job.message || 'Mengekspor pesanan...'}`;
+            if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
+        } else if (job.status === 'done') {
+            box.style.background = '#ecfdf5'; box.style.borderColor = '#a7f3d0'; box.style.color = '#166534';
+            box.innerHTML = `✅ <b>Selesai!</b> (${timeStr})<br>${job.message || `${job.ordersSaved || 0} pesanan tersinkron.`}`;
+            if (btn) { btn.disabled = false; btn.textContent = 'Update Lagi'; }
+        } else if (job.status === 'needs_action') {
+            box.style.background = '#fef2f2'; box.style.borderColor = '#fecaca'; box.style.color = '#991b1b';
+            box.innerHTML = `⚠️ <b>Perlu tindakan manual di Chrome rumah</b><br>${job.message || 'Cek login atau CAPTCHA Shopee/TikTok.'}`;
+            if (btn) { btn.disabled = false; btn.textContent = 'Coba Lagi'; }
+        } else {
+            box.style.background = '#fef2f2'; box.style.borderColor = '#fecaca'; box.style.color = '#991b1b';
+            box.innerHTML = `❌ <b>Gagal</b><br>${job.message || 'Terjadi kesalahan saat sync.'}`;
+            if (btn) { btn.disabled = false; btn.textContent = 'Coba Lagi'; }
+        }
+    }
+    async function checkRemoteSyncStatus() {
+        if (!sessionToken) return;
+        try {
+            const res = await fetch(cloudApiUrl + '/api/sync-job', {
+                headers: { 'Authorization': 'Bearer ' + sessionToken }
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            const job = data.job;
+            renderRemoteSyncStatus(job);
+            if (job && (job.status === 'pending' || job.status === 'running')) {
+                if (!_rsPollTimer) _rsPollTimer = setInterval(checkRemoteSyncStatus, 4000);
+            } else {
+                if (_rsPollTimer) {
+                    clearInterval(_rsPollTimer);
+                    _rsPollTimer = null;
+                    if (job && job.status === 'done') {
+                        try {
+                            const fresh = await fetchFromCloud();
+                            applyCloudDataToLocalStorage(fresh);
+                            if (typeof loadFromStorage === 'function') loadFromStorage();
+                            if (typeof applyFiltersAndRender === 'function') applyFiltersAndRender();
+                        } catch (e) {}
+                    }
+                }
+            }
+        } catch (e) {}
+    }
+    async function requestRemoteSync() {
+        if (!sessionToken) { showLoginGate(); return; }
+        const platforms = [];
+        if (document.getElementById('rsChkShopee')?.checked) platforms.push('shopee');
+        if (document.getElementById('rsChkTiktok')?.checked) platforms.push('tiktok');
+        if (platforms.length === 0) { alert('Pilih minimal 1 platform (Shopee atau TikTok Shop).'); return; }
+        const btn = document.getElementById('rsStartBtn');
+        if (btn) { btn.disabled = true; btn.textContent = 'Mengirim...'; }
+        try {
+            const res = await fetch(cloudApiUrl + '/api/sync-job', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + sessionToken, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'request', platforms })
+            });
+            const data = await res.json();
+            if (!res.ok && data.error) {
+                renderRemoteSyncStatus({ status: 'error', message: data.error });
+                return;
+            }
+            renderRemoteSyncStatus(data.job);
+            if (!_rsPollTimer) _rsPollTimer = setInterval(checkRemoteSyncStatus, 4000);
+        } catch (e) {
+            renderRemoteSyncStatus({ status: 'error', message: 'Gagal menghubungi server cloud.' });
+        }
     }
 </script>
 

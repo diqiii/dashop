@@ -95,3 +95,17 @@ CREATE TABLE IF NOT EXISTS ad_campaigns (
 );
 
 CREATE INDEX IF NOT EXISTS idx_ad_campaigns_period ON ad_campaigns(periodKey);
+
+-- Antrean remote sync pesanan dari HP (Dashop) ke ekstensi Chrome rumah
+CREATE TABLE IF NOT EXISTS sync_jobs (
+    id TEXT PRIMARY KEY,
+    status TEXT DEFAULT 'pending', -- pending | running | done | needs_action | error
+    platforms TEXT DEFAULT 'shopee,tiktok',
+    requestedAt INTEGER DEFAULT 0,
+    startedAt INTEGER DEFAULT 0,
+    finishedAt INTEGER DEFAULT 0,
+    message TEXT DEFAULT '',
+    ordersSaved INTEGER DEFAULT 0,
+    shopeeCount INTEGER DEFAULT 0,
+    tiktokCount INTEGER DEFAULT 0
+);

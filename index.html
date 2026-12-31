@@ -5408,9 +5408,10 @@
         <p style="font-size:12.5px; color:#64748b; margin:0 0 12px; line-height:1.45;">
             Mengirim perintah ke <b>Chrome di PC/Laptop rumah</b> untuk mengekspor pesanan terbaru lalu otomatis mengupload ke Dashop. Pastikan Chrome rumah menyala &amp; login Shopee/TikTok.
         </p>
-        <div style="display:flex; gap:14px; margin-bottom:14px; font-size:13px; font-weight:600;">
-            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="rsChkShopee" checked style="width:16px;height:16px;accent-color:#ea580c;"> Shopee</label>
-            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="rsChkTiktok" checked style="width:16px;height:16px;accent-color:#0f172a;"> TikTok Shop</label>
+        <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px; font-size:13px; font-weight:600;">
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="rsChkShopee" checked style="width:16px;height:16px;accent-color:#ea580c;"> Pesanan Shopee</label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="rsChkTiktok" checked style="width:16px;height:16px;accent-color:#0f172a;"> Pesanan TikTok</label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="rsChkTiktokSaldo" checked style="width:16px;height:16px;accent-color:#0f766e;"> Saldo TikTok</label>
         </div>
         <div id="rsStatusBox" style="display:none; font-size:12.5px; padding:10px 12px; border-radius:9px; margin-bottom:12px; line-height:1.4; border:1px solid #e2e8f0; background:#f8fafc;"></div>
         <div style="display:flex; gap:8px;">
@@ -5444,7 +5445,12 @@
         }
         box.style.display = 'block';
         const timeStr = job.requestedAt ? new Date(job.requestedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-';
-        if (job.status === 'pending') {
+        const isStale = (job.status === 'pending' || job.status === 'running') && job.requestedAt && (Date.now() - Number(job.requestedAt) > 15 * 60 * 1000);
+        if (isStale) {
+            box.style.background = '#fef2f2'; box.style.borderColor = '#fecaca'; box.style.color = '#991b1b';
+            box.innerHTML = `⏱️ <b>Permintaan (${timeStr}) kedaluwarsa (&gt;15 menit)</b><br>Chrome rumah belum sempat memproses. Silakan tekan <b>Mulai Update</b> lagi.`;
+            if (btn) { btn.disabled = false; btn.textContent = 'Mulai Update'; }
+        } else if (job.status === 'pending') {
             box.style.background = '#fffbeb'; box.style.borderColor = '#fde68a'; box.style.color = '#92400e';
             box.innerHTML = `⏳ <b>Menunggu Chrome rumah...</b> (${timeStr})<br>${job.message || 'Menunggu ekstensi mengambil perintah.'}`;
             if (btn) { btn.disabled = true; btn.textContent = 'Menunggu...'; }
@@ -5476,7 +5482,8 @@
             const data = await res.json();
             const job = data.job;
             renderRemoteSyncStatus(job);
-            if (job && (job.status === 'pending' || job.status === 'running')) {
+            const isStale = job && (job.status === 'pending' || job.status === 'running') && job.requestedAt && (Date.now() - Number(job.requestedAt) > 15 * 60 * 1000);
+            if (job && (job.status === 'pending' || job.status === 'running') && !isStale) {
                 if (!_rsPollTimer) _rsPollTimer = setInterval(checkRemoteSyncStatus, 4000);
             } else {
                 if (_rsPollTimer) {
@@ -5499,7 +5506,8 @@
         const platforms = [];
         if (document.getElementById('rsChkShopee')?.checked) platforms.push('shopee');
         if (document.getElementById('rsChkTiktok')?.checked) platforms.push('tiktok');
-        if (platforms.length === 0) { alert('Pilih minimal 1 platform (Shopee atau TikTok Shop).'); return; }
+        if (document.getElementById('rsChkTiktokSaldo')?.checked) platforms.push('tiktok_saldo');
+        if (platforms.length === 0) { alert('Pilih minimal 1 data yang mau diupdate.'); return; }
         const btn = document.getElementById('rsStartBtn');
         if (btn) { btn.disabled = true; btn.textContent = 'Mengirim...'; }
         try {

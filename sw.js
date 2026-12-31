@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dashop-shell-v5';
+const CACHE_NAME = 'dashop-shell-v7';
 const APP_SHELL = [
   '/',
   '/index.html',

@@ -5416,6 +5416,7 @@
         <div id="rsStatusBox" style="display:none; font-size:12.5px; padding:10px 12px; border-radius:9px; margin-bottom:12px; line-height:1.4; border:1px solid #e2e8f0; background:#f8fafc;"></div>
         <div style="display:flex; gap:8px;">
             <button type="button" id="rsStartBtn" onclick="requestRemoteSync()" style="flex:1; background:#2563eb; color:#fff; border:none; padding:11px 14px; border-radius:9px; font-weight:700; font-size:13px; cursor:pointer;">Mulai Update</button>
+            <button type="button" id="rsCancelBtn" onclick="cancelRemoteSync()" style="display:none; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:11px 14px; border-radius:9px; font-weight:700; font-size:13px; cursor:pointer;">Batalkan</button>
             <button type="button" onclick="closeRemoteSyncModal()" style="background:#f1f5f9; color:#334155; border:none; padding:11px 14px; border-radius:9px; font-weight:600; font-size:13px; cursor:pointer;">Tutup</button>
         </div>
     </div>
@@ -5423,6 +5424,7 @@
 
 <script>
     let _rsPollTimer = null;
+    let _rsCurrentJobId = '';
     function openRemoteSyncModal() {
         const m = document.getElementById('remoteSyncModal');
         if (!m) return;
@@ -5437,15 +5439,21 @@
     function renderRemoteSyncStatus(job) {
         const box = document.getElementById('rsStatusBox');
         const btn = document.getElementById('rsStartBtn');
+        const cancelBtn = document.getElementById('rsCancelBtn');
         if (!box) return;
+        _rsCurrentJobId = job?.id || '';
         if (!job) {
             box.style.display = 'none';
             if (btn) { btn.disabled = false; btn.textContent = 'Mulai Update'; }
+            if (cancelBtn) cancelBtn.style.display = 'none';
             return;
         }
         box.style.display = 'block';
         const timeStr = job.requestedAt ? new Date(job.requestedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-';
         const isStale = (job.status === 'pending' || job.status === 'running') && job.requestedAt && (Date.now() - Number(job.requestedAt) > 15 * 60 * 1000);
+        const isActive = (job.status === 'pending' || job.status === 'running') && !isStale;
+        if (cancelBtn) cancelBtn.style.display = isActive ? 'inline-block' : 'none';
+
         if (isStale) {
             box.style.background = '#fef2f2'; box.style.borderColor = '#fecaca'; box.style.color = '#991b1b';
             box.innerHTML = `⏱️ <b>Permintaan (${timeStr}) kedaluwarsa (&gt;15 menit)</b><br>Chrome rumah belum sempat memproses. Silakan tekan <b>Mulai Update</b> lagi.`;
@@ -5458,6 +5466,10 @@
             box.style.background = '#eff6ff'; box.style.borderColor = '#bfdbfe'; box.style.color = '#1e40af';
             box.innerHTML = `🔄 <b>Sedang berjalan...</b><br>${job.message || 'Mengekspor pesanan...'}`;
             if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
+        } else if (job.status === 'cancelled') {
+            box.style.background = '#f8fafc'; box.style.borderColor = '#cbd5e1'; box.style.color = '#475569';
+            box.innerHTML = `🚫 <b>Dibatalkan</b> (${timeStr})<br>${job.message || 'Perintah dibatalkan dari HP.'}`;
+            if (btn) { btn.disabled = false; btn.textContent = 'Mulai Update'; }
         } else if (job.status === 'done') {
             box.style.background = '#ecfdf5'; box.style.borderColor = '#a7f3d0'; box.style.color = '#166534';
             box.innerHTML = `✅ <b>Selesai!</b> (${timeStr})<br>${job.message || `${job.ordersSaved || 0} pesanan tersinkron.`}`;
@@ -5535,6 +5547,29 @@
             if (!_rsPollTimer) _rsPollTimer = setInterval(checkRemoteSyncStatus, 4000);
         } catch (e) {
             renderRemoteSyncStatus({ status: 'error', message: 'Tidak bisa terhubung ke server (' + (e && e.message ? e.message : 'jaringan') + '). Cek koneksi internet HP.' });
+        }
+    }
+    async function cancelRemoteSync() {
+        if (!sessionToken) { showLoginGate(); return; }
+        const cancelBtn = document.getElementById('rsCancelBtn');
+        if (cancelBtn) { cancelBtn.disabled = true; cancelBtn.textContent = 'Membatalkan...'; }
+        try {
+            const res = await fetch(cloudApiUrl + '/api/sync-job', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + sessionToken, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'cancel', id: _rsCurrentJobId || undefined })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (_rsPollTimer) { clearInterval(_rsPollTimer); _rsPollTimer = null; }
+            if (res.ok && data.job) {
+                renderRemoteSyncStatus(data.job);
+            } else {
+                renderRemoteSyncStatus({ status: 'cancelled', requestedAt: Date.now(), message: 'Perintah dibatalkan.' });
+            }
+        } catch (e) {
+            renderRemoteSyncStatus({ status: 'error', message: 'Gagal membatalkan perintah.' });
+        } finally {
+            if (cancelBtn) { cancelBtn.disabled = false; cancelBtn.textContent = 'Batalkan'; }
         }
     }
 </script>

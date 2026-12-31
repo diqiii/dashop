@@ -5508,7 +5508,17 @@
                 headers: { 'Authorization': 'Bearer ' + sessionToken, 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'request', platforms })
             });
-            const data = await res.json();
+            const rawText = await res.text();
+            let data = null;
+            try { data = JSON.parse(rawText); } catch (_) {}
+            if (!data) {
+                const hint = res.status === 404 || /<html|<!doctype/i.test(rawText)
+                    ? 'Endpoint /api/sync-job belum ada di server. Pastikan file functions/api/sync-job.js sudah di-push ke GitHub dan deploy Cloudflare Pages selesai.'
+                    : `Balasan server tidak valid (HTTP ${res.status}).`;
+                renderRemoteSyncStatus({ status: 'error', message: hint });
+                return;
+            }
+            if (res.status === 401) { sessionToken = ''; localStorage.removeItem('sessionToken'); showLoginGate(); return; }
             if (!res.ok && data.error) {
                 renderRemoteSyncStatus({ status: 'error', message: data.error });
                 return;
@@ -5516,7 +5526,7 @@
             renderRemoteSyncStatus(data.job);
             if (!_rsPollTimer) _rsPollTimer = setInterval(checkRemoteSyncStatus, 4000);
         } catch (e) {
-            renderRemoteSyncStatus({ status: 'error', message: 'Gagal menghubungi server cloud.' });
+            renderRemoteSyncStatus({ status: 'error', message: 'Tidak bisa terhubung ke server (' + (e && e.message ? e.message : 'jaringan') + '). Cek koneksi internet HP.' });
         }
     }
 </script>

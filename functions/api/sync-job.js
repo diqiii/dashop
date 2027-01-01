@@ -35,10 +35,18 @@ export async function onRequestGet({ request, env }) {
 
     try {
         const db = env.DB;
-        await ensureTable(db);
-        const job = await db.prepare(
-            `SELECT * FROM sync_jobs ORDER BY requestedAt DESC LIMIT 1`
-        ).first();
+        let job = null;
+        try {
+            job = await db.prepare(
+                `SELECT * FROM sync_jobs ORDER BY requestedAt DESC LIMIT 1`
+            ).first();
+        } catch (err) {
+            if (String(err?.message || '').includes('no such table')) {
+                await ensureTable(db);
+            } else {
+                throw err;
+            }
+        }
         return withCors(json({ job: job || null }));
     } catch (e) {
         return withCors(json({ error: 'Gagal membaca status sync: ' + e.message }, 500));
@@ -74,7 +82,7 @@ export async function onRequestPost({ request, env }) {
                 }
             }
 
-            if (latest && (now - (Number(latest.requestedAt) || 0)) < COOLDOWN_MS) {
+            if (latest && latest.status !== 'cancelled' && (now - (Number(latest.requestedAt) || 0)) < COOLDOWN_MS) {
                 return withCors(json({
                     ok: false,
                     error: 'Tunggu sebentar (jeda minimal 1 menit) sebelum mengirim permintaan baru.',
@@ -83,9 +91,10 @@ export async function onRequestPost({ request, env }) {
             }
 
             const rawPlatforms = Array.isArray(body.platforms) ? body.platforms : ['shopee', 'tiktok'];
+            const allowedSet = new Set(['shopee', 'tiktok', 'tiktok_saldo']);
             const allowed = rawPlatforms
                 .map((p) => String(p).toLowerCase())
-                .filter((p) => p === 'shopee' || p === 'tiktok');
+                .filter((p) => allowedSet.has(p));
             const platforms = allowed.length > 0 ? [...new Set(allowed)].join(',') : 'shopee,tiktok';
 
             const id = `job_${now}_${Math.random().toString(36).slice(2, 7)}`;
@@ -95,6 +104,25 @@ export async function onRequestPost({ request, env }) {
             ).bind(id, platforms, now, 'Menunggu Chrome di PC rumah mengambil perintah...').run();
 
             const job = await db.prepare(`SELECT * FROM sync_jobs WHERE id = ?`).bind(id).first();
+            return withCors(json({ ok: true, job }));
+        }
+
+        if (action === 'cancel') {
+            if (body?.id) {
+                await db.prepare(
+                    `UPDATE sync_jobs
+                     SET status = 'cancelled', finishedAt = ?, message = ?
+                     WHERE id = ? AND status IN ('pending', 'running')`
+                ).bind(now, 'Dibatalkan dari HP.', String(body.id)).run();
+                const job = await db.prepare(`SELECT * FROM sync_jobs WHERE id = ?`).bind(String(body.id)).first();
+                return withCors(json({ ok: true, job }));
+            }
+            await db.prepare(
+                `UPDATE sync_jobs
+                 SET status = 'cancelled', finishedAt = ?, message = ?
+                 WHERE status IN ('pending', 'running')`
+            ).bind(now, 'Dibatalkan dari HP.').run();
+            const job = await db.prepare(`SELECT * FROM sync_jobs ORDER BY requestedAt DESC LIMIT 1`).first();
             return withCors(json({ ok: true, job }));
         }
 

@@ -78,7 +78,15 @@ export async function onRequestPost({ request, env }) {
                         keterangan = COALESCE(NULLIF(excluded.keterangan, ''), orders.keterangan),
                         omset = CASE WHEN excluded.omset != '' THEN excluded.omset ELSE orders.omset END,
                         gmv = CASE WHEN excluded.gmv > 0 THEN excluded.gmv ELSE orders.gmv END,
-                        itemsJson = CASE WHEN excluded.itemsJson != '[]' AND excluded.itemsJson != '' THEN excluded.itemsJson ELSE orders.itemsJson END`
+                        itemsJson = CASE WHEN excluded.itemsJson != '[]' AND excluded.itemsJson != '' THEN excluded.itemsJson ELSE orders.itemsJson END
+                     WHERE
+                        (excluded.status != '' AND orders.status != excluded.status) OR
+                        orders.isCancelled != excluded.isCancelled OR
+                        (excluded.hasReturnSignal = 1 AND orders.hasReturnSignal != 1) OR
+                        (excluded.resi != '' AND orders.resi != excluded.resi) OR
+                        (excluded.omset != '' AND orders.omset != excluded.omset) OR
+                        (excluded.gmv > 0 AND orders.gmv != excluded.gmv) OR
+                        (excluded.itemsJson != '[]' AND excluded.itemsJson != '' AND orders.itemsJson != excluded.itemsJson)`
                 ).bind(
                     noPesanan,
                     o.platform || 'Shopee',
@@ -95,12 +103,15 @@ export async function onRequestPost({ request, env }) {
                     itemsStr
                 ));
 
-                // Jika pencairan untuk pesanan ini sudah masuk lebih dulu, langsung sinkronkan ke orders.omset
-                stmts.push(db.prepare(
-                    `UPDATE orders
-                     SET omset = COALESCE((SELECT CAST(omset AS TEXT) FROM pencairan WHERE pencairan.noPesanan = orders.noPesanan), orders.omset)
-                     WHERE noPesanan = ? AND (omset = '' OR omset IS NULL)`
-                ).bind(noPesanan));
+                // Hanya jalankan query sinkronisasi pencairan jika omset belum terisi (hemat row writes D1)
+                if (omsetVal === '') {
+                    stmts.push(db.prepare(
+                        `UPDATE orders
+                         SET omset = (SELECT CAST(omset AS TEXT) FROM pencairan WHERE pencairan.noPesanan = orders.noPesanan)
+                         WHERE noPesanan = ? AND (omset = '' OR omset IS NULL)
+                           AND EXISTS (SELECT 1 FROM pencairan WHERE pencairan.noPesanan = orders.noPesanan)`
+                    ).bind(noPesanan));
+                }
 
                 ordersSaved++;
             }
@@ -117,12 +128,14 @@ export async function onRequestPost({ request, env }) {
                     `INSERT INTO pencairan (noPesanan, omset, tanggal) VALUES (?,?,?)
                      ON CONFLICT(noPesanan) DO UPDATE SET
                         omset = excluded.omset,
-                        tanggal = COALESCE(NULLIF(excluded.tanggal, ''), pencairan.tanggal)`
+                        tanggal = COALESCE(NULLIF(excluded.tanggal, ''), pencairan.tanggal)
+                     WHERE pencairan.omset != excluded.omset
+                        OR (excluded.tanggal != '' AND pencairan.tanggal != excluded.tanggal)`
                 ).bind(noPesanan, p.omset, p.date || ''));
 
                 pStmts.push(db.prepare(
-                    `UPDATE orders SET omset = ? WHERE noPesanan = ?`
-                ).bind(String(p.omset), noPesanan));
+                    `UPDATE orders SET omset = ? WHERE noPesanan = ? AND (omset IS NULL OR omset != ?)`
+                ).bind(String(p.omset), noPesanan, String(p.omset)));
 
                 pencairanSaved++;
             }
@@ -209,7 +222,8 @@ export async function onRequestPost({ request, env }) {
                 const key = e.key || `${e.platform}_${ts}_${e.amount}`;
                 adStmts.push(db.prepare(
                     `INSERT INTO adspend (key, platform, amount, timestamp) VALUES (?,?,?,?)
-                     ON CONFLICT(key) DO UPDATE SET amount = excluded.amount`
+                     ON CONFLICT(key) DO UPDATE SET amount = excluded.amount
+                     WHERE adspend.amount != excluded.amount`
                 ).bind(key, e.platform, e.amount, ts));
                 adSpendSaved++;
             }
@@ -226,7 +240,8 @@ export async function onRequestPost({ request, env }) {
                 const key = u.key || `${desc}_${ts}_${u.amount}`;
                 uStmts.push(db.prepare(
                     `INSERT INTO unclassified (key, description, amount, timestamp) VALUES (?,?,?,?)
-                     ON CONFLICT(key) DO UPDATE SET amount = excluded.amount`
+                     ON CONFLICT(key) DO UPDATE SET amount = excluded.amount
+                     WHERE unclassified.amount != excluded.amount`
                 ).bind(key, desc, u.amount, ts));
                 unclassifiedSaved++;
             }

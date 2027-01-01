@@ -494,6 +494,11 @@
                     <span class="nav-lbl">Pesanan Offline</span>
                     <span class="nav-badge" id="navBadgeOffline" style="display:none;">0</span>
                 </button>
+                <button type="button" class="nav-item" data-target="ads" onclick="switchView('ads')">
+                    <svg class="ic" viewBox="0 0 24 24"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+                    <span class="nav-lbl">Analisa Iklan</span>
+                    <span class="nav-badge danger" id="navBadgeAds" style="display:none;">0</span>
+                </button>
             </div>
 
             <div class="nav-group">
@@ -1141,6 +1146,66 @@
                 </div>
             </section>
 
+            <!-- ===== VIEW: ANALISA IKLAN SHOPEE ===== -->
+            <section class="view-pane" data-view="ads">
+                <div class="view-head">
+                    <div>
+                        <h1>Analisa Profit &amp; Funnel Iklan</h1>
+                        <p>Gabungkan CSV Laporan Iklan CPC Shopee dengan HPP, potongan admin aktual, omzet organik, dan retur di Dashop.</p>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                        <label for="fAdsCsv" style="display:inline-flex; align-items:center; gap:6px; background:#ea580c; color:#fff; padding:9px 14px; border-radius:9px; font-weight:700; font-size:13px; cursor:pointer;">
+                            📤 Upload CSV Iklan Shopee
+                        </label>
+                        <input type="file" id="fAdsCsv" accept=".csv,.xlsx,.xls" multiple style="display:none;" onchange="handleAdsCsvUpload(this.files)">
+                    </div>
+                </div>
+
+                <div id="adsUploadFeedback" style="display:none; margin-bottom:12px; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:600;"></div>
+
+                <!-- Controls Bar -->
+                <div class="panel" style="margin-bottom:12px;">
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                        <select id="adsPeriodSelect" class="chart-select" onchange="renderAdsAnalysis()" style="min-width:190px; font-weight:600;"></select>
+                        <select id="adsStatusFilter" class="chart-select" onchange="renderAdsAnalysis()">
+                            <option value="all">Semua Status</option>
+                            <option value="green">Untung</option>
+                            <option value="yellow">Tipis</option>
+                            <option value="red">Boncos / 0 Order</option>
+                            <option value="retur">Waspada Retur</option>
+                        </select>
+                        <select id="adsSortSelect" class="chart-select" onchange="renderAdsAnalysis()">
+                            <option value="profit-desc">Profit Tertinggi</option>
+                            <option value="profit-asc">Boncos Terbesar</option>
+                            <option value="cost-desc">Biaya Terbesar</option>
+                            <option value="omzet-desc">Omzet Terbesar</option>
+                            <option value="roas-desc">ROAS Tertinggi</option>
+                        </select>
+                        <input type="text" id="adsSearchInput" class="input" placeholder="Cari nama iklan / produk..." oninput="renderAdsAnalysis()" style="flex:1 1 180px; margin:0; padding:7px 10px;">
+                    </div>
+                    <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center; margin-top:10px; padding-top:10px; border-top:1px solid var(--border); font-size:12px; color:var(--muted);">
+                        <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:600; color:var(--text);">
+                            <input type="checkbox" id="adsIncludeVoucherChk" checked onchange="renderAdsAnalysis()" style="width:15px;height:15px;accent-color:#ea580c;">
+                            Potong Voucher Iklan dari Profit
+                        </label>
+                        <label style="display:inline-flex; align-items:center; gap:6px; font-weight:600; color:var(--text);">
+                            Admin Default (%):
+                            <input type="number" id="adsFallbackAdminInput" value="10" min="0" max="40" step="0.5" onchange="renderAdsAnalysis()" style="width:62px; padding:4px 6px; border:1px solid var(--border); border-radius:6px; font-size:12px;">
+                        </label>
+                        <span id="adsBasisInfo" style="margin-left:auto;"></span>
+                    </div>
+                </div>
+
+                <!-- Summary KPI Cards -->
+                <div id="adsKpiGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px; margin-bottom:12px;"></div>
+
+                <!-- Organic vs Ads & Top-Up Comparison Strip -->
+                <div id="adsMacroBanner" class="panel" style="display:none; margin-bottom:12px; padding:12px 14px;"></div>
+
+                <!-- Campaign Cards List -->
+                <div id="adsCampaignList" style="display:flex; flex-direction:column; gap:10px;"></div>
+            </section>
+
         </main>
     </div>
 </div>
@@ -1186,7 +1251,7 @@
         const gt = document.getElementById('globalToolbar');
         if (!gt) return;
         const hasAnyData = allOrders.length > 0 || allWithdrawals.length > 0;
-        const hideOnViews = activeViewName === 'upload' || activeViewName === 'hpp';
+        const hideOnViews = activeViewName === 'upload' || activeViewName === 'hpp' || activeViewName === 'ads';
         gt.style.display = (hasAnyData && !hideOnViews) ? 'block' : 'none';
     }
 
@@ -1206,6 +1271,9 @@
             initOfflineFormIfEmpty();
             populateOfflineSkuDatalist();
             renderOfflineOrdersList();
+        }
+        if (viewName === 'ads') {
+            renderAdsAnalysis();
         }
         toggleMobileMenu(false);
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2034,6 +2102,9 @@
         safeLocalStorageSet('hppCacheData', JSON.stringify(data.hppVersions || []));
         storeSetObject(LS_SKU_OVERRIDE, data.skuOverrides || {});
         storeSetObject(LS_RETUR_CONFIRM, data.returConfirmations || {});
+        if (Array.isArray(data.adCampaigns)) {
+            storeSetObject(LS_AD_CAMPAIGNS, data.adCampaigns);
+        }
     }
 
     async function pushToCloud() {
@@ -2511,6 +2582,7 @@
     const LS_RETUR_CONFIRM = 'rekapAdvDiqi_returConfirmV1';
     const LS_UPDATED = 'rekapAdvDiqi_lastUpdated';
     const LS_PENCAIRAN = 'rekapAdvDiqi_pencairanV1';
+    const LS_AD_CAMPAIGNS = 'rekapAdvDiqi_adCampaignsV1';
 
     const memoryStore = {};
     const IDB_NAME = 'dashop_cache_v1';
@@ -2557,7 +2629,7 @@
     async function hydrateMemoryStoreFromIdb() {
         const db = await openDashopIdb();
         if (!db) return;
-        const keys = [LS_ORDERS, LS_ADSPEND, LS_UNCLASSIFIED, LS_WITHDRAWALS, LS_PENCAIRAN, LS_SKU_OVERRIDE, LS_RETUR_CONFIRM];
+        const keys = [LS_ORDERS, LS_ADSPEND, LS_UNCLASSIFIED, LS_WITHDRAWALS, LS_PENCAIRAN, LS_SKU_OVERRIDE, LS_RETUR_CONFIRM, LS_AD_CAMPAIGNS];
         await Promise.all(keys.map(k => new Promise((resolve) => {
             try {
                 const tx = db.transaction(IDB_STORE, 'readonly');
@@ -4241,6 +4313,7 @@
         let lastUpdatedStr = lastUpdated ? new Date(lastUpdated).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-';
         let cleanNote = cleanedOrders > 0 ? ` 🧹 ${cleanedOrders} pesanan dengan omset tidak valid (= Qty, Rp 1–Rp 50) otomatis dibersihkan menjadi Belum Cair & disinkronkan.` : '';
         showDashboardFromCurrentData(`Menampilkan data tersimpan (${allOrders.length} pesanan). Terakhir diupdate: ${lastUpdatedStr}.${cleanNote}`, cleanedOrders > 0 ? "success" : "info");
+        if (typeof renderAdsAnalysis === 'function') renderAdsAnalysis();
     }
 
     // Cocokkan No. Pesanan ke data pencairan — termasuk fuzzy match 12 digit awal khusus TikTok
@@ -5571,6 +5644,743 @@
         } finally {
             if (cancelBtn) { cancelBtn.disabled = false; cancelBtn.textContent = 'Batalkan'; }
         }
+    }
+</script>
+
+<script>
+    // ============== ANALISA PROFIT & FUNNEL IKLAN SHOPEE (ALL 6 FEATURES) ==============
+    function loadPersistedAdCampaigns() {
+        const raw = storeGetObject(LS_AD_CAMPAIGNS, []);
+        return Array.isArray(raw) ? raw : [];
+    }
+
+    function adsEsc(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function adsFmtRp(n) {
+        const v = Math.round(Number(n) || 0);
+        const sign = v < 0 ? '-' : '';
+        return `${sign}Rp ${Math.abs(v).toLocaleString('id-ID')}`;
+    }
+
+    function parseCsvRfc4180(text) {
+        const clean = String(text || '').replace(/^\uFEFF/, '');
+        const rows = [];
+        let row = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < clean.length; i++) {
+            const ch = clean[i];
+            if (inQuotes) {
+                if (ch === '"') {
+                    if (clean[i + 1] === '"') { cur += '"'; i++; }
+                    else inQuotes = false;
+                } else {
+                    cur += ch;
+                }
+            } else {
+                if (ch === '"') inQuotes = true;
+                else if (ch === ',') { row.push(cur); cur = ''; }
+                else if (ch === '\r') { /* skip */ }
+                else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+                else cur += ch;
+            }
+        }
+        if (cur.length > 0 || row.length > 0) { row.push(cur); rows.push(row); }
+        return rows;
+    }
+
+    function parseAdsNum(val) {
+        if (val === null || val === undefined) return 0;
+        let s = String(val).trim();
+        if (!s || s === '-') return 0;
+        s = s.replace(/[%Rp\s]/gi, '');
+        if (/,\d{1,2}$/.test(s) && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.');
+        else if (/,\d{1,2}$/.test(s) && !s.includes('.')) s = s.replace(',', '.');
+        else s = s.replace(/,/g, '');
+        const n = parseFloat(s);
+        return Number.isNaN(n) ? 0 : n;
+    }
+
+    function parseDmyToIso(dmy) {
+        const m = String(dmy || '').trim().match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+        if (!m) return '';
+        return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    }
+
+    function parseShopeeAdsRows(rows) {
+        let periodKey = '';
+        let startSec = 0;
+        let endSec = 0;
+        let headerIdx = -1;
+
+        for (let i = 0; i < Math.min(rows.length, 25); i++) {
+            const r = rows[i] || [];
+            const c0 = String(r[0] || '').trim().toLowerCase();
+            if (c0 === 'periode' || c0 === 'period') {
+                const pStr = String(r[1] || '').trim();
+                const parts = pStr.split(/\s*-\s*/);
+                if (parts.length >= 2) {
+                    const sIso = parseDmyToIso(parts[0]);
+                    const eIso = parseDmyToIso(parts[1]);
+                    if (sIso && eIso) {
+                        periodKey = `${sIso}_${eIso}`;
+                        startSec = Math.floor(new Date(`${sIso}T00:00:00+07:00`).getTime() / 1000);
+                        endSec = Math.floor(new Date(`${eIso}T23:59:59+07:00`).getTime() / 1000);
+                    }
+                }
+            }
+            const joined = r.map(x => String(x || '').trim().toLowerCase()).join('|');
+            if (joined.includes('nama iklan') && (joined.includes('biaya') || joined.includes('dilihat'))) {
+                headerIdx = i;
+                break;
+            }
+        }
+
+        if (headerIdx === -1) return { periodKey, campaigns: [] };
+        if (!periodKey) {
+            const today = new Date().toISOString().slice(0, 10);
+            periodKey = `${today}_${today}`;
+        }
+
+        const headers = (rows[headerIdx] || []).map(h => String(h || '').trim().toLowerCase());
+        const col = (...candidates) => {
+            for (const cand of candidates) {
+                const exact = headers.findIndex(h => h === cand);
+                if (exact !== -1) return exact;
+            }
+            for (const cand of candidates) {
+                const partial = headers.findIndex(h => h.includes(cand));
+                if (partial !== -1) return partial;
+            }
+            return -1;
+        };
+
+        const idxNama = col('nama iklan');
+        const idxStatus = col('status');
+        const idxJenis = col('jenis iklan');
+        const idxKode = col('kode produk');
+        const idxBidding = col('mode bidding');
+        const idxImp = col('dilihat');
+        const idxKlik = col('jumlah klik');
+        const idxCtr = col('persentase klik');
+        const idxAtc = col('tambah ke keranjang');
+        const idxAtcRate = col('persentase tambah ke keranjang');
+        const idxKonv = col('konversi');
+        const idxConvRate = col('tingkat konversi');
+        const idxTerjual = col('produk terjual');
+        const idxOmzet = col('omzet penjualan');
+        const idxOmzetLangsung = col('penjualan langsung');
+        const idxBiaya = col('biaya');
+        const idxRoas = col('efektifitas iklan', 'efektivitas iklan');
+        const idxAcos = col('persentase biaya iklan terhadap penjualan dari iklan (acos)', 'acos');
+        const idxVoucherAmt = col('voucher amount');
+        const idxVoucherSales = col('vouchered sales');
+
+        const campaigns = [];
+        const now = Date.now();
+        for (let i = headerIdx + 1; i < rows.length; i++) {
+            const r = rows[i];
+            if (!r || r.length < 4) continue;
+            const namaKampanye = String(idxNama !== -1 ? r[idxNama] : '').trim();
+            if (!namaKampanye || /^total$/i.test(namaKampanye)) continue;
+
+            const rawKode = String(idxKode !== -1 ? r[idxKode] : '').trim();
+            const itemId = (rawKode && rawKode !== '-') ? rawKode.replace(/[^0-9a-zA-Z]/g, '') : '';
+            const slug = namaKampanye.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 48);
+            const campaignId = itemId ? `item_${itemId}` : `name_${slug || i}`;
+
+            const impresi = Math.round(parseAdsNum(idxImp !== -1 ? r[idxImp] : 0));
+            const klik = Math.round(parseAdsNum(idxKlik !== -1 ? r[idxKlik] : 0));
+            const biaya = parseAdsNum(idxBiaya !== -1 ? r[idxBiaya] : 0);
+            const omzetIklan = parseAdsNum(idxOmzet !== -1 ? r[idxOmzet] : 0);
+            const omzetLangsung = parseAdsNum(idxOmzetLangsung !== -1 ? r[idxOmzetLangsung] : 0);
+            const ctr = idxCtr !== -1 ? parseAdsNum(r[idxCtr]) : (impresi > 0 ? (klik / impresi) * 100 : 0);
+            const atc = Math.round(parseAdsNum(idxAtc !== -1 ? r[idxAtc] : 0));
+            const atcRate = idxAtcRate !== -1 ? parseAdsNum(r[idxAtcRate]) : (klik > 0 ? (atc / klik) * 100 : 0);
+            const konversi = Math.round(parseAdsNum(idxKonv !== -1 ? r[idxKonv] : 0));
+            const convRate = idxConvRate !== -1 ? parseAdsNum(r[idxConvRate]) : (klik > 0 ? (konversi / klik) * 100 : 0);
+            const itemTerjual = Math.round(parseAdsNum(idxTerjual !== -1 ? r[idxTerjual] : 0));
+            const roas = idxRoas !== -1 ? parseAdsNum(r[idxRoas]) : (biaya > 0 ? omzetIklan / biaya : 0);
+            const acos = idxAcos !== -1 ? parseAdsNum(r[idxAcos]) : (omzetIklan > 0 ? (biaya / omzetIklan) * 100 : 0);
+            const cpc = klik > 0 ? biaya / klik : 0;
+            const cpm = impresi > 0 ? (biaya / impresi) * 1000 : 0;
+            const voucherAmount = parseAdsNum(idxVoucherAmt !== -1 ? r[idxVoucherAmt] : 0);
+            const voucheredSales = parseAdsNum(idxVoucherSales !== -1 ? r[idxVoucherSales] : 0);
+
+            campaigns.push({
+                campaignId,
+                periodKey,
+                platform: 'Shopee',
+                namaKampanye,
+                jenisIklan: String(idxJenis !== -1 ? r[idxJenis] : '').trim() || 'Iklan Produk',
+                status: String(idxStatus !== -1 ? r[idxStatus] : '').trim() || 'Berjalan',
+                itemId,
+                sku: '',
+                modeBidding: String(idxBidding !== -1 ? r[idxBidding] : '').trim(),
+                biaya,
+                omzetIklan,
+                omzetLangsung,
+                roas,
+                acos,
+                impresi,
+                klik,
+                ctr,
+                cpc,
+                cpm,
+                atc,
+                atcRate,
+                konversi,
+                convRate,
+                itemTerjual,
+                voucherAmount,
+                voucheredSales,
+                dailyBudget: 0,
+                startTime: startSec,
+                endTime: endSec,
+                updatedAt: now
+            });
+        }
+        return { periodKey, campaigns };
+    }
+
+    function showAdsFeedback(msg, isOk) {
+        const box = document.getElementById('adsUploadFeedback');
+        if (!box) return;
+        box.style.display = 'block';
+        box.style.background = isOk ? '#ecfdf5' : '#fef2f2';
+        box.style.border = isOk ? '1px solid #a7f3d0' : '1px solid #fecaca';
+        box.style.color = isOk ? '#166534' : '#991b1b';
+        box.textContent = msg;
+    }
+
+    async function handleAdsCsvUpload(files) {
+        if (!files || files.length === 0) return;
+        showAdsFeedback('⏳ Membaca file laporan iklan Shopee...', true);
+        try {
+            const parsedAll = [];
+            let lastPeriod = '';
+            for (const file of Array.from(files)) {
+                let rows = [];
+                if (file.name.toLowerCase().endsWith('.csv')) {
+                    const txt = await file.text();
+                    rows = parseCsvRfc4180(txt);
+                } else {
+                    rows = await readExcelRaw(file);
+                }
+                const res = parseShopeeAdsRows(rows);
+                if (res.campaigns.length > 0) {
+                    parsedAll.push(...res.campaigns);
+                    if (res.periodKey) lastPeriod = res.periodKey;
+                }
+            }
+            if (parsedAll.length === 0) {
+                showAdsFeedback('❌ Tidak ditemukan baris laporan iklan Shopee CPC pada file tersebut.', false);
+                return;
+            }
+
+            // Merge locally by campaignId + periodKey
+            const existing = loadPersistedAdCampaigns();
+            const map = new Map();
+            for (const c of existing) if (c?.campaignId && c?.periodKey) map.set(`${c.campaignId}__${c.periodKey}`, c);
+            for (const c of parsedAll) map.set(`${c.campaignId}__${c.periodKey}`, c);
+            const merged = Array.from(map.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+            storeSetObject(LS_AD_CAMPAIGNS, merged);
+
+            // Sync to cloud via partial /api/sync (hemat row writes D1!)
+            let cloudMsg = '';
+            if (sessionToken && cloudApiUrl) {
+                try {
+                    for (let i = 0; i < parsedAll.length; i += 150) {
+                        const res = await fetch(cloudApiUrl + '/api/sync', {
+                            method: 'POST',
+                            headers: { 'Authorization': 'Bearer ' + sessionToken, 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ adCampaigns: parsedAll.slice(i, i + 150) })
+                        });
+                        if (!res.ok) {
+                            const d = await res.json().catch(() => ({}));
+                            throw new Error(d.error || `HTTP ${res.status}`);
+                        }
+                    }
+                    cloudMsg = ' & tersinkron ke Cloud D1 (bisa dicek di HP)!';
+                } catch (e) {
+                    cloudMsg = ` (tersimpan lokal; gagal sync cloud: ${e.message})`;
+                }
+            }
+
+            const periodSel = document.getElementById('adsPeriodSelect');
+            renderAdsAnalysis(lastPeriod);
+            if (periodSel && lastPeriod) periodSel.value = lastPeriod;
+            showAdsFeedback(`✅ Berhasil memproses ${parsedAll.length} iklan (${lastPeriod})${cloudMsg}`, true);
+        } catch (err) {
+            showAdsFeedback(`❌ Gagal memproses CSV iklan: ${err.message}`, false);
+        } finally {
+            const inp = document.getElementById('fAdsCsv');
+            if (inp) inp.value = '';
+        }
+    }
+
+    function normalizeAdTitle(str) {
+        return String(str || '')
+            .replace(/\[\d+\]\s*$/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, ' ')
+            .trim();
+    }
+
+    function titleSimilarity(aNorm, bNorm) {
+        if (!aNorm || !bNorm) return 0;
+        if (aNorm === bNorm) return 1;
+        const minLen = Math.min(aNorm.length, bNorm.length);
+        if (minLen >= 14 && (aNorm.startsWith(bNorm) || bNorm.startsWith(aNorm))) return 0.92;
+        const wa = new Set(aNorm.split(' ').filter(w => w.length >= 2));
+        const wb = new Set(bNorm.split(' ').filter(w => w.length >= 2));
+        if (wa.size === 0 || wb.size === 0) return 0;
+        let overlap = 0;
+        for (const w of wa) if (wb.has(w)) overlap++;
+        return overlap / Math.min(wa.size, wb.size);
+    }
+
+    function parsePeriodBounds(periodKey) {
+        const m = String(periodKey || '').match(/^(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})$/);
+        if (!m) return null;
+        return {
+            startMs: new Date(`${m[1]}T00:00:00+07:00`).getTime(),
+            endMs: new Date(`${m[2]}T23:59:59.999+07:00`).getTime(),
+            label: `${m[1].split('-').reverse().join('/')} – ${m[2].split('-').reverse().join('/')}`
+        };
+    }
+
+    function evaluateAdsForPeriod(campaigns, periodKey) {
+        const bounds = parsePeriodBounds(periodKey);
+        const includeVoucher = document.getElementById('adsIncludeVoucherChk')?.checked !== false;
+        const fallbackAdminPct = Number(document.getElementById('adsFallbackAdminInput')?.value ?? 10);
+
+        // 1. Filter Shopee orders in the same period from Dashop
+        const shopeeOrders = (allOrders || []).filter(o => {
+            if (!o || (o.platform || '').toLowerCase() !== 'shopee') return false;
+            if (bounds && o.timestamp) {
+                if (o.timestamp < bounds.startMs || o.timestamp > bounds.endMs) return false;
+            }
+            return true;
+        });
+
+        // 2. Compute store-wide actual admin fee %, avg HPP ratio, total Shopee GMV, and top-up AdSpend in same period
+        let settledGmv = 0, settledOmset = 0, settledSamples = 0;
+        let totalShopeeGmv = 0, totalKnownHpp = 0, totalKnownGmv = 0;
+        const productBuckets = new Map(); // normTitle -> { gmv, qty, hppSum, hppQty, orderCount, returCount, skus: Set }
+
+        for (const o of shopeeOrders) {
+            const isRetur = Boolean(o.hasReturnSignal || o.isCancelled);
+            const gmv = Number(o.gmv) || 0;
+            const omset = (o.omset !== '' && o.omset !== null && o.omset !== undefined) ? Number(o.omset) : NaN;
+
+            if (!o.isCancelled && !o.hasReturnSignal && gmv > 0) {
+                totalShopeeGmv += gmv;
+                if (!Number.isNaN(omset) && omset > 0 && omset <= gmv * 1.1) {
+                    settledGmv += gmv;
+                    settledOmset += omset;
+                    settledSamples++;
+                }
+            }
+
+            const items = Array.isArray(o.items) ? o.items : [];
+            const totalOrderQty = items.reduce((s, it) => s + (Number(it.jumlah) || 1), 0) || 1;
+            let orderHppSum = 0;
+            let orderAllHppKnown = items.length > 0;
+
+            for (const it of items) {
+                const effSku = cleanSKU(it.sku || skuOverrides[o.noPesanan + '||' + it.namaProduk] || '');
+                const qty = Number(it.jumlah) || 1;
+                const unitHpp = effSku ? getHPPAtDate(effSku, o.timestamp) : undefined;
+                if (unitHpp !== undefined && !Number.isNaN(unitHpp)) {
+                    orderHppSum += unitHpp * qty;
+                } else {
+                    orderAllHppKnown = false;
+                }
+
+                const norm = normalizeAdTitle(it.namaProduk);
+                if (!norm) continue;
+                if (!productBuckets.has(norm)) {
+                    productBuckets.set(norm, { norm, gmv: 0, qty: 0, hppSum: 0, hppQty: 0, orderCount: 0, returCount: 0, skus: new Set() });
+                }
+                const b = productBuckets.get(norm);
+                b.orderCount++;
+                if (isRetur) b.returCount++;
+                else {
+                    b.gmv += gmv * (qty / totalOrderQty);
+                    b.qty += qty;
+                    if (unitHpp !== undefined && !Number.isNaN(unitHpp)) {
+                        b.hppSum += unitHpp * qty;
+                        b.hppQty += qty;
+                    }
+                }
+                if (effSku) b.skus.add(effSku);
+            }
+
+            if (!isRetur && orderAllHppKnown && orderHppSum > 0 && gmv > 0) {
+                totalKnownHpp += orderHppSum;
+                totalKnownGmv += gmv;
+            }
+        }
+
+        const adminFeeRate = settledGmv > 0
+            ? Math.max(0, Math.min(0.40, (settledGmv - settledOmset) / settledGmv))
+            : Math.max(0, Math.min(0.40, fallbackAdminPct / 100));
+        const adminSource = settledGmv > 0
+            ? `Aktual Pencairan (${(adminFeeRate * 100).toFixed(1)}% dari ${settledSamples} order)`
+            : `Default (${(adminFeeRate * 100).toFixed(1)}%)`;
+        const storeAvgCogsRatio = totalKnownGmv > 0 ? Math.max(0, Math.min(0.95, totalKnownHpp / totalKnownGmv)) : null;
+
+        // Top-up adspend Shopee in same period
+        let topupShopeeSpend = 0;
+        for (const e of (allAdSpendEntries || [])) {
+            if (!e || String(e.platform || '').toLowerCase() !== 'shopee') continue;
+            if (bounds && e.timestamp && (e.timestamp < bounds.startMs || e.timestamp > bounds.endMs)) continue;
+            topupShopeeSpend += Number(e.amount) || 0;
+        }
+
+        // 3. Evaluate each campaign
+        const bucketList = Array.from(productBuckets.values());
+        const evaluated = campaigns.map(c => {
+            const normCamp = normalizeAdTitle(c.namaKampanye);
+            let matchedBucket = null;
+            let bestSim = 0;
+            if (normCamp && !/^(iklan produk otomatis|grup iklan)/i.test(c.namaKampanye)) {
+                for (const b of bucketList) {
+                    const sim = titleSimilarity(normCamp, b.norm);
+                    if (sim > bestSim && sim >= 0.65) {
+                        bestSim = sim;
+                        matchedBucket = b;
+                    }
+                }
+            }
+
+            const biaya = Number(c.biaya) || 0;
+            const omzetIklan = Number(c.omzetIklan) || 0;
+            const impresi = Number(c.impresi) || 0;
+            const klik = Number(c.klik) || 0;
+            const ctr = Number(c.ctr) || (impresi > 0 ? (klik / impresi) * 100 : 0);
+            const atc = Number(c.atc) || 0;
+            const atcRate = Number(c.atcRate) || (klik > 0 ? (atc / klik) * 100 : 0);
+            const konversi = Number(c.konversi) || 0;
+            const convRate = Number(c.convRate) || (klik > 0 ? (konversi / klik) * 100 : 0);
+            const itemTerjual = Number(c.itemTerjual) || 0;
+            const roas = Number(c.roas) || (biaya > 0 ? omzetIklan / biaya : 0);
+            const acos = Number(c.acos) || (omzetIklan > 0 ? (biaya / omzetIklan) * 100 : 0);
+            const cpc = Number(c.cpc) || (klik > 0 ? biaya / klik : 0);
+            const cpm = Number(c.cpm) || (impresi > 0 ? (biaya / impresi) * 1000 : 0);
+            const voucherAmount = Number(c.voucherAmount) || 0;
+            const effectiveVoucher = includeVoucher ? voucherAmount : 0;
+
+            let estimasiHpp = null;
+            let hppSource = 'Belum ada HPP';
+            let avgUnitHpp = null;
+            let matchedSkus = [];
+
+            if (matchedBucket && matchedBucket.hppQty > 0) {
+                avgUnitHpp = matchedBucket.hppSum / matchedBucket.hppQty;
+                matchedSkus = Array.from(matchedBucket.skus);
+                if (itemTerjual > 0) estimasiHpp = avgUnitHpp * itemTerjual;
+                else if (matchedBucket.gmv > 0 && omzetIklan > 0) estimasiHpp = omzetIklan * (matchedBucket.hppSum / matchedBucket.gmv);
+                else if (omzetIklan === 0) estimasiHpp = 0;
+                hppSource = `HPP Aktual (${matchedSkus.slice(0, 2).join(', ')}${matchedSkus.length > 2 ? '+' : ''})`;
+            } else if (storeAvgCogsRatio !== null) {
+                estimasiHpp = omzetIklan * storeAvgCogsRatio;
+                hppSource = `Est. Rata-rata HPP Toko (${(storeAvgCogsRatio * 100).toFixed(0)}%)`;
+            }
+
+            const estimasiAdmin = omzetIklan * adminFeeRate;
+            const estimasiProfit = estimasiHpp !== null ? (omzetIklan - estimasiHpp - estimasiAdmin - biaya - effectiveVoucher) : null;
+            const marginBeforeAds = (omzetIklan > 0 && estimasiHpp !== null)
+                ? (omzetIklan - estimasiHpp - estimasiAdmin - effectiveVoucher) / omzetIklan
+                : null;
+            const breakEvenRoas = (marginBeforeAds !== null && marginBeforeAds > 0.01) ? (1 / marginBeforeAds) : null;
+            const targetGmvMaxRoas = breakEvenRoas ? (breakEvenRoas * 1.25) : null;
+            const maxSafeCpc = (klik > 0 && konversi > 0 && marginBeforeAds !== null && marginBeforeAds > 0)
+                ? (omzetIklan * marginBeforeAds) / klik
+                : null;
+
+            // Organic vs Ads & Retur
+            const prodTotalGmv = matchedBucket ? Math.max(matchedBucket.gmv, omzetIklan) : 0;
+            const prodAdsSharePct = prodTotalGmv > 0 ? Math.min(100, (omzetIklan / prodTotalGmv) * 100) : null;
+            const prodOrganicGmv = prodTotalGmv > 0 ? Math.max(0, prodTotalGmv - omzetIklan) : null;
+            const returCount = matchedBucket ? matchedBucket.returCount : 0;
+            const orderCount = matchedBucket ? matchedBucket.orderCount : 0;
+            const returRatePct = orderCount > 0 ? (returCount / orderCount) * 100 : 0;
+            const highReturFlag = returCount >= 2 && returRatePct >= 10;
+
+            // Status & Automated Funnel Diagnosis
+            let tone = 'gray';
+            let label = 'Belum Jalan';
+            const advices = [];
+
+            if (biaya === 0 && omzetIklan === 0) {
+                tone = 'gray'; label = 'Belum Jalan';
+                advices.push('Belum ada biaya dan penjualan pada periode ini.');
+            } else if (konversi === 0 && biaya > 0) {
+                tone = biaya >= 15000 ? 'red' : 'yellow';
+                label = '0 Order';
+                advices.push(`Keluar ${adsFmtRp(biaya)} (${klik} klik) tanpa order. Evaluasi produk/kata kunci atau matikan sementara.`);
+                if (ctr < 1.8 && impresi >= 500) advices.push(`CTR rendah (${ctr.toFixed(2)}%) — perbaiki foto utama & judul.`);
+            } else if (estimasiProfit !== null) {
+                const profitRatio = omzetIklan > 0 ? estimasiProfit / omzetIklan : -1;
+                if (estimasiProfit < 0) { tone = 'red'; label = 'Boncos'; }
+                else if (profitRatio < 0.06 || (breakEvenRoas && roas < breakEvenRoas * 1.15)) { tone = 'yellow'; label = 'Tipis'; }
+                else { tone = 'green'; label = 'Untung'; }
+
+                if (breakEvenRoas && roas < breakEvenRoas) {
+                    advices.push(`ROAS ${roas.toFixed(2)}x di bawah impas (BEROAS ${breakEvenRoas.toFixed(2)}x). Naikkan Target ROAS GMV Max minimal ${targetGmvMaxRoas.toFixed(1)}x${maxSafeCpc ? ` atau tekan CPC ≤ ${adsFmtRp(maxSafeCpc)}` : ''}.`);
+                } else if (tone === 'yellow') {
+                    advices.push(`ROAS ${roas.toFixed(2)}x tipis di atas BEROAS (${breakEvenRoas ? breakEvenRoas.toFixed(2) + 'x' : '-'}). Target aman GMV Max: ~${targetGmvMaxRoas ? targetGmvMaxRoas.toFixed(1) + 'x' : '-'}.`);
+                } else {
+                    if (atcRate >= 5 && convRate >= 8) {
+                        advices.push(`Mesin uang! ATC ${atcRate.toFixed(1)}% & Konversi ${convRate.toFixed(1)}% dengan ROAS sehat (${roas.toFixed(2)}x). Peluang scale-up budget bertahap.`);
+                    } else {
+                        advices.push(`Sehat di atas BEROAS (${breakEvenRoas ? breakEvenRoas.toFixed(2) + 'x' : '-'}). Pertahankan Target GMV Max ≥ ${targetGmvMaxRoas ? targetGmvMaxRoas.toFixed(1) + 'x' : '-'}.`);
+                    }
+                }
+
+                if (ctr >= 2.5 && convRate < 2.5) {
+                    advices.push(`Funnel: CTR bagus (${ctr.toFixed(2)}%) tapi Konversi rendah (${convRate.toFixed(2)}%) — cek harga jual, ulasan, atau deskripsi produk.`);
+                } else if (ctr < 1.8 && impresi >= 500) {
+                    advices.push(`Funnel: CTR rendah (${ctr.toFixed(2)}%) — optimalkan foto utama & judul.`);
+                }
+            } else {
+                tone = 'gray'; label = 'Set HPP';
+                advices.push('Belum ada data HPP di Dashop untuk menghitung profit bersih.');
+            }
+
+            if (highReturFlag) {
+                advices.push(`⚠️ Waspada Omzet Semu: ${returCount} dari ${orderCount} pesanan (${returRatePct.toFixed(1)}%) produk ini tercatat retur/batal di Dashop.`);
+            }
+
+            return {
+                ...c,
+                biaya, omzetIklan, impresi, klik, ctr, atc, atcRate, konversi, convRate, itemTerjual,
+                roas, acos, cpc, cpm, voucherAmount,
+                estimasiHpp, hppSource, avgUnitHpp, matchedSkus, estimasiAdmin, estimasiProfit,
+                breakEvenRoas, targetGmvMaxRoas, maxSafeCpc,
+                prodTotalGmv, prodAdsSharePct, prodOrganicGmv, returCount, orderCount, returRatePct, highReturFlag,
+                tone, label, advices
+            };
+        });
+
+        // Totals
+        const totBiaya = evaluated.reduce((s, x) => s + x.biaya, 0);
+        const totOmzetIklan = evaluated.reduce((s, x) => s + x.omzetIklan, 0);
+        const totImp = evaluated.reduce((s, x) => s + x.impresi, 0);
+        const totKlik = evaluated.reduce((s, x) => s + x.klik, 0);
+        const totVoucher = evaluated.reduce((s, x) => s + x.voucherAmount, 0);
+        const knownProfitRows = evaluated.filter(x => x.estimasiProfit !== null);
+        const totProfit = knownProfitRows.length > 0 ? knownProfitRows.reduce((s, x) => s + x.estimasiProfit, 0) : null;
+        const avgRoas = totBiaya > 0 ? totOmzetIklan / totBiaya : 0;
+        const avgCpc = totKlik > 0 ? totBiaya / totKlik : 0;
+        const avgCpm = totImp > 0 ? (totBiaya / totImp) * 1000 : 0;
+        const effectiveShopeeGmv = Math.max(totalShopeeGmv, totOmzetIklan);
+        const tacos = effectiveShopeeGmv > 0 ? (totBiaya / effectiveShopeeGmv) * 100 : null;
+        const adsShareStorePct = effectiveShopeeGmv > 0 ? (totOmzetIklan / effectiveShopeeGmv) * 100 : null;
+        const organicStoreGmv = effectiveShopeeGmv > 0 ? Math.max(0, effectiveShopeeGmv - totOmzetIklan) : null;
+        const redCount = evaluated.filter(x => x.tone === 'red').length;
+        const greenCount = evaluated.filter(x => x.tone === 'green').length;
+        const yellowCount = evaluated.filter(x => x.tone === 'yellow').length;
+
+        return {
+            bounds, adminFeeRate, adminSource, storeAvgCogsRatio, topupShopeeSpend,
+            totalShopeeGmv, effectiveShopeeGmv, tacos, adsShareStorePct, organicStoreGmv,
+            totBiaya, totOmzetIklan, totVoucher, totProfit, avgRoas, avgCpc, avgCpm,
+            redCount, greenCount, yellowCount, evaluated
+        };
+    }
+
+    function renderAdsAnalysis(forcePeriodKey = null) {
+        const allCamps = loadPersistedAdCampaigns();
+        const periodSel = document.getElementById('adsPeriodSelect');
+        const kpiGrid = document.getElementById('adsKpiGrid');
+        const macroBanner = document.getElementById('adsMacroBanner');
+        const listEl = document.getElementById('adsCampaignList');
+        const basisEl = document.getElementById('adsBasisInfo');
+        const badgeEl = document.getElementById('navBadgeAds');
+
+        const periods = [...new Set(allCamps.map(c => c.periodKey).filter(Boolean))].sort().reverse();
+        if (periodSel) {
+            const prevVal = forcePeriodKey || periodSel.value;
+            periodSel.innerHTML = periods.length === 0
+                ? '<option value="">Belum ada laporan iklan</option>'
+                : periods.map(p => {
+                    const b = parsePeriodBounds(p);
+                    return `<option value="${adsEsc(p)}">${adsEsc(b ? b.label : p)}</option>`;
+                }).join('');
+            if (prevVal && periods.includes(prevVal)) periodSel.value = prevVal;
+        }
+
+        const activePeriod = periodSel?.value || periods[0] || '';
+        const periodCamps = activePeriod ? allCamps.filter(c => c.periodKey === activePeriod) : [];
+
+        if (periodCamps.length === 0) {
+            if (badgeEl) badgeEl.style.display = 'none';
+            if (kpiGrid) kpiGrid.innerHTML = '';
+            if (macroBanner) macroBanner.style.display = 'none';
+            if (basisEl) basisEl.textContent = '';
+            if (listEl) {
+                listEl.innerHTML = `
+                    <div class="panel" style="text-align:center; padding:34px 18px; color:var(--muted);">
+                        <div style="font-size:28px; margin-bottom:8px;">📊</div>
+                        <div style="font-size:15px; font-weight:700; color:var(--text); margin-bottom:6px;">Belum ada Laporan Iklan Shopee</div>
+                        <div style="font-size:13px; max-width:480px; margin:0 auto 14px; line-height:1.5;">
+                            Export file <b>Semua Laporan Iklan CPC (.csv)</b> dari Shopee Seller Centre lalu klik tombol <b>Upload CSV Iklan Shopee</b> di atas untuk melihat Profit Bersih, BEROAS, TACOS, Diagnosa Funnel, dan Target GMV Max otomatis.
+                        </div>
+                    </div>`;
+            }
+            return;
+        }
+
+        const res = evaluateAdsForPeriod(periodCamps, activePeriod);
+        if (badgeEl) {
+            if (res.redCount > 0) { badgeEl.style.display = 'inline-block'; badgeEl.textContent = String(res.redCount); }
+            else badgeEl.style.display = 'none';
+        }
+        if (basisEl) basisEl.textContent = `Admin: ${res.adminSource}`;
+
+        if (kpiGrid) {
+            const profitColor = res.totProfit === null ? '#64748b' : (res.totProfit >= 0 ? '#16a34a' : '#dc2626');
+            kpiGrid.innerHTML = `
+                <div class="panel" style="padding:13px 15px; border-left:4px solid #ea580c;">
+                    <div style="font-size:11.5px; color:var(--muted); font-weight:600;">Biaya Iklan Aktual</div>
+                    <div style="font-size:20px; font-weight:800; color:var(--text); margin-top:3px;">${adsFmtRp(res.totBiaya)}</div>
+                    <div style="font-size:11.5px; color:var(--muted); margin-top:4px;">Top-up Saldo: <b>${res.topupShopeeSpend > 0 ? adsFmtRp(res.topupShopeeSpend) : '-'}</b></div>
+                </div>
+                <div class="panel" style="padding:13px 15px; border-left:4px solid #2563eb;">
+                    <div style="font-size:11.5px; color:var(--muted); font-weight:600;">Omzet Iklan &amp; ROAS</div>
+                    <div style="font-size:20px; font-weight:800; color:var(--text); margin-top:3px;">${adsFmtRp(res.totOmzetIklan)}</div>
+                    <div style="font-size:11.5px; color:var(--muted); margin-top:4px;">ROAS: <b>${res.avgRoas.toFixed(2)}x</b> • CPC <b>${adsFmtRp(res.avgCpc)}</b> • CPM <b>${adsFmtRp(res.avgCpm)}</b></div>
+                </div>
+                <div class="panel" style="padding:13px 15px; border-left:4px solid ${profitColor};">
+                    <div style="font-size:11.5px; color:var(--muted); font-weight:600;">Est. Profit Bersih Iklan</div>
+                    <div style="font-size:20px; font-weight:800; color:${profitColor}; margin-top:3px;">${res.totProfit !== null ? (res.totProfit > 0 ? '+' : '') + adsFmtRp(res.totProfit) : 'Set HPP dulu'}</div>
+                    <div style="font-size:11.5px; color:var(--muted); margin-top:4px;">Voucher Iklan: <b>${adsFmtRp(res.totVoucher)}</b></div>
+                </div>
+                <div class="panel" style="padding:13px 15px; border-left:4px solid #0f766e;">
+                    <div style="font-size:11.5px; color:var(--muted); font-weight:600;">TACOS &amp; Kesehatan Iklan</div>
+                    <div style="font-size:20px; font-weight:800; color:#0f766e; margin-top:3px;">${res.tacos !== null ? res.tacos.toFixed(2) + '%' : '-'}</div>
+                    <div style="font-size:11.5px; color:var(--muted); margin-top:4px;">🟢 ${res.greenCount} Untung • 🟡 ${res.yellowCount} Tipis • 🔴 ${res.redCount} Boncos</div>
+                </div>
+            `;
+        }
+
+        if (macroBanner) {
+            if (res.totalShopeeGmv > 0 && res.adsShareStorePct !== null) {
+                const orgPct = Math.max(0, 100 - res.adsShareStorePct);
+                const diffTopup = res.topupShopeeSpend > 0 ? (res.topupShopeeSpend - res.totBiaya) : null;
+                macroBanner.style.display = 'block';
+                macroBanner.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:12.5px; margin-bottom:7px;">
+                        <span><b>Iklan vs Organik (Shopee):</b> Iklan <b>${res.adsShareStorePct.toFixed(1)}%</b> (${adsFmtRp(res.totOmzetIklan)}) • Organik <b>${orgPct.toFixed(1)}%</b> (${adsFmtRp(res.organicStoreGmv)}) dari Total Omzet ${adsFmtRp(res.effectiveShopeeGmv)}</span>
+                        ${diffTopup !== null ? `<span style="color:var(--muted);">Selisih Top-Up vs Terpakai: <b>${diffTopup >= 0 ? '+' : ''}${adsFmtRp(diffTopup)}</b></span>` : ''}
+                    </div>
+                    <div style="height:8px; border-radius:999px; background:#e2e8f0; overflow:hidden; display:flex;">
+                        <div style="width:${res.adsShareStorePct.toFixed(1)}%; background:#ea580c;" title="Dari Iklan"></div>
+                        <div style="width:${orgPct.toFixed(1)}%; background:#16a34a;" title="Organik"></div>
+                    </div>
+                `;
+            } else {
+                macroBanner.style.display = 'none';
+            }
+        }
+
+        // Filter & Sort campaigns
+        const statusFilter = document.getElementById('adsStatusFilter')?.value || 'all';
+        const sortBy = document.getElementById('adsSortSelect')?.value || 'profit-desc';
+        const q = (document.getElementById('adsSearchInput')?.value || '').trim().toLowerCase();
+
+        let rows = res.evaluated.filter(c => {
+            if (statusFilter === 'retur' && !c.highReturFlag) return false;
+            if (statusFilter !== 'all' && statusFilter !== 'retur' && c.tone !== statusFilter) return false;
+            if (q && !`${c.namaKampanye} ${c.modeBidding} ${c.matchedSkus.join(' ')}`.toLowerCase().includes(q)) return false;
+            return true;
+        });
+
+        rows.sort((a, b) => {
+            if (sortBy === 'profit-desc') return (b.estimasiProfit ?? -1e15) - (a.estimasiProfit ?? -1e15);
+            if (sortBy === 'profit-asc') return (a.estimasiProfit ?? 1e15) - (b.estimasiProfit ?? 1e15);
+            if (sortBy === 'cost-desc') return b.biaya - a.biaya;
+            if (sortBy === 'omzet-desc') return b.omzetIklan - a.omzetIklan;
+            if (sortBy === 'roas-desc') return b.roas - a.roas;
+            return 0;
+        });
+
+        if (!listEl) return;
+        if (rows.length === 0) {
+            listEl.innerHTML = '<div class="panel" style="text-align:center; padding:24px; color:var(--muted);">Tidak ada kampanye yang cocok dengan filter ini.</div>';
+            return;
+        }
+
+        const toneStyle = {
+            green:  { bg: '#ecfdf5', bd: '#a7f3d0', pill: '#16a34a', txt: '#166534' },
+            yellow: { bg: '#fffbeb', bd: '#fde68a', pill: '#d97706', txt: '#92400e' },
+            red:    { bg: '#fef2f2', bd: '#fecaca', pill: '#dc2626', txt: '#991b1b' },
+            gray:   { bg: '#f8fafc', bd: '#cbd5e1', pill: '#64748b', txt: '#334155' }
+        };
+
+        listEl.innerHTML = rows.map(c => {
+            const st = toneStyle[c.tone] || toneStyle.gray;
+            const profitStr = c.estimasiProfit !== null ? `${c.estimasiProfit > 0 ? '+' : ''}${adsFmtRp(c.estimasiProfit)}` : 'Set HPP';
+            return `
+                <div class="panel" style="padding:14px 15px; border-left:4px solid ${st.pill};">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+                        <div style="min-width:0; flex:1 1 240px;">
+                            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+                                <span style="background:${st.pill}; color:#fff; font-size:10.5px; font-weight:800; padding:2px 8px; border-radius:999px; text-transform:uppercase;">${adsEsc(c.label)}</span>
+                                ${c.modeBidding ? `<span style="background:#f1f5f9; color:#334155; font-size:10.5px; font-weight:600; padding:2px 7px; border-radius:6px;">${adsEsc(c.modeBidding)}</span>` : ''}
+                                <span style="background:#eff6ff; color:#1d4ed8; font-size:10.5px; font-weight:600; padding:2px 7px; border-radius:6px;">${adsEsc(c.hppSource)}</span>
+                                ${c.highReturFlag ? `<span style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:6px;">⚠️ Retur ${c.returRatePct.toFixed(0)}%</span>` : ''}
+                            </div>
+                            <div style="font-size:13.5px; font-weight:700; color:var(--text); line-height:1.35;">${adsEsc(c.namaKampanye)}</div>
+                        </div>
+                        <div style="text-align:right; flex-shrink:0;">
+                            <div style="font-size:11px; color:var(--muted); font-weight:600;">Est. Profit Bersih</div>
+                            <div style="font-size:17px; font-weight:800; color:${st.txt};">${profitStr}</div>
+                        </div>
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(125px, 1fr)); gap:7px; margin-bottom:9px;">
+                        <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:7px 9px;">
+                            <div style="font-size:10.5px; color:var(--muted);">Biaya / Omzet</div>
+                            <div style="font-size:12px; font-weight:700;">${adsFmtRp(c.biaya)} / ${adsFmtRp(c.omzetIklan)}</div>
+                        </div>
+                        <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:7px 9px;">
+                            <div style="font-size:10.5px; color:var(--muted);">ROAS / BEROAS</div>
+                            <div style="font-size:12px; font-weight:700;">${c.roas.toFixed(2)}x / ${c.breakEvenRoas ? c.breakEvenRoas.toFixed(2) + 'x' : '-'}</div>
+                        </div>
+                        <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:7px 9px;">
+                            <div style="font-size:10.5px; color:var(--muted);">Target GMV Max / CPC Aman</div>
+                            <div style="font-size:12px; font-weight:700;">${c.targetGmvMaxRoas ? c.targetGmvMaxRoas.toFixed(1) + 'x' : '-'} / ${c.maxSafeCpc ? adsFmtRp(c.maxSafeCpc) : '-'}</div>
+                        </div>
+                        <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:7px 9px;">
+                            <div style="font-size:10.5px; color:var(--muted);">CTR / ATC / Konversi</div>
+                            <div style="font-size:12px; font-weight:700;">${c.ctr.toFixed(2)}% / ${c.atcRate.toFixed(1)}% / ${c.convRate.toFixed(1)}%</div>
+                        </div>
+                        <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:7px 9px;">
+                            <div style="font-size:10.5px; color:var(--muted);">CPC / CPM</div>
+                            <div style="font-size:12px; font-weight:700;">${adsFmtRp(c.cpc)} / ${adsFmtRp(c.cpm)}</div>
+                        </div>
+                        <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:7px 9px;">
+                            <div style="font-size:10.5px; color:var(--muted);">Iklan vs Organik / Voucher</div>
+                            <div style="font-size:12px; font-weight:700;">${c.prodAdsSharePct !== null ? c.prodAdsSharePct.toFixed(0) + '% Iklan' : '-'} / ${adsFmtRp(c.voucherAmount)}</div>
+                        </div>
+                    </div>
+
+                    <div style="background:${st.bg}; border:1px solid ${st.bd}; border-radius:8px; padding:8px 10px; font-size:12px; color:${st.txt}; line-height:1.45;">
+                        ${c.advices.map(a => `<div>• ${adsEsc(a)}</div>`).join('')}
+                    </div>
+                </div>
+            `;
+        }).join('');
     }
 </script>
 

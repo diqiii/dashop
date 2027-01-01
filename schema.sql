@@ -85,12 +85,20 @@ CREATE TABLE IF NOT EXISTS ad_campaigns (
     klik INTEGER DEFAULT 0,
     ctr REAL DEFAULT 0,
     cpc REAL DEFAULT 0,
+    cpm REAL DEFAULT 0,
     konversi INTEGER DEFAULT 0,
     itemTerjual INTEGER DEFAULT 0,
     dailyBudget REAL DEFAULT 0,
     startTime INTEGER DEFAULT 0,
     endTime INTEGER DEFAULT 0,
     updatedAt INTEGER DEFAULT 0,
+    modeBidding TEXT DEFAULT '',
+    atc INTEGER DEFAULT 0,
+    atcRate REAL DEFAULT 0,
+    convRate REAL DEFAULT 0,
+    omzetLangsung REAL DEFAULT 0,
+    voucherAmount REAL DEFAULT 0,
+    voucheredSales REAL DEFAULT 0,
     PRIMARY KEY (campaignId, periodKey)
 );
 

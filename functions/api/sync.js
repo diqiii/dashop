@@ -23,14 +23,42 @@ CREATE TABLE IF NOT EXISTS ad_campaigns (
     klik INTEGER DEFAULT 0,
     ctr REAL DEFAULT 0,
     cpc REAL DEFAULT 0,
+    cpm REAL DEFAULT 0,
     konversi INTEGER DEFAULT 0,
     itemTerjual INTEGER DEFAULT 0,
     dailyBudget REAL DEFAULT 0,
     startTime INTEGER DEFAULT 0,
     endTime INTEGER DEFAULT 0,
     updatedAt INTEGER DEFAULT 0,
+    modeBidding TEXT DEFAULT '',
+    atc INTEGER DEFAULT 0,
+    atcRate REAL DEFAULT 0,
+    convRate REAL DEFAULT 0,
+    omzetLangsung REAL DEFAULT 0,
+    voucherAmount REAL DEFAULT 0,
+    voucheredSales REAL DEFAULT 0,
     PRIMARY KEY (campaignId, periodKey)
 )`;
+
+const EXTRA_AD_COLS = [
+    'cpm REAL DEFAULT 0',
+    "modeBidding TEXT DEFAULT ''",
+    'atc INTEGER DEFAULT 0',
+    'atcRate REAL DEFAULT 0',
+    'convRate REAL DEFAULT 0',
+    'omzetLangsung REAL DEFAULT 0',
+    'voucherAmount REAL DEFAULT 0',
+    'voucheredSales REAL DEFAULT 0'
+];
+
+async function ensureAdCampaignsSchema(db) {
+    await db.prepare(CREATE_AD_CAMPAIGNS_SQL).run();
+    for (const colDef of EXTRA_AD_COLS) {
+        try {
+            await db.prepare(`ALTER TABLE ad_campaigns ADD COLUMN ${colDef}`).run();
+        } catch (_) { /* kolom sudah ada */ }
+    }
+}
 
 export async function onRequestOptions() {
     return new Response(null, { headers: corsHeaders() });
@@ -142,18 +170,22 @@ export async function onRequestPost({ request, env }) {
             if (pStmts.length > 0) await db.batch(pStmts);
         }
 
-        // 3. Upsert Performa Kampanye Iklan (tabel ad_campaigns)
+        // 3. Upsert Performa Kampanye Iklan (tabel ad_campaigns — termasuk metrik CSV Shopee Ads)
         if (Array.isArray(body.adCampaigns) && body.adCampaigns.length > 0) {
             const runAdUpsert = async () => {
                 const aStmts = [];
                 for (const c of body.adCampaigns) {
                     if (!c || !c.campaignId || !c.periodKey) continue;
+                    const impresi = Number(c.impresi) || 0;
+                    const biaya = Number(c.biaya) || 0;
+                    const cpmVal = c.cpm !== undefined ? (Number(c.cpm) || 0) : (impresi > 0 ? (biaya / impresi) * 1000 : 0);
                     aStmts.push(db.prepare(
                         `INSERT INTO ad_campaigns (
                             campaignId, periodKey, platform, namaKampanye, jenisIklan, status,
-                            itemId, sku, biaya, omzetIklan, roas, acos, impresi, klik, ctr, cpc,
-                            konversi, itemTerjual, dailyBudget, startTime, endTime, updatedAt
-                         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                            itemId, sku, biaya, omzetIklan, roas, acos, impresi, klik, ctr, cpc, cpm,
+                            konversi, itemTerjual, dailyBudget, startTime, endTime, updatedAt,
+                            modeBidding, atc, atcRate, convRate, omzetLangsung, voucherAmount, voucheredSales
+                         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                          ON CONFLICT(campaignId, periodKey) DO UPDATE SET
                             namaKampanye = excluded.namaKampanye,
                             jenisIklan = excluded.jenisIklan,
@@ -168,12 +200,29 @@ export async function onRequestPost({ request, env }) {
                             klik = excluded.klik,
                             ctr = excluded.ctr,
                             cpc = excluded.cpc,
+                            cpm = excluded.cpm,
                             konversi = excluded.konversi,
                             itemTerjual = excluded.itemTerjual,
                             dailyBudget = excluded.dailyBudget,
                             startTime = excluded.startTime,
                             endTime = excluded.endTime,
-                            updatedAt = excluded.updatedAt`
+                            updatedAt = excluded.updatedAt,
+                            modeBidding = COALESCE(NULLIF(excluded.modeBidding, ''), ad_campaigns.modeBidding),
+                            atc = excluded.atc,
+                            atcRate = excluded.atcRate,
+                            convRate = excluded.convRate,
+                            omzetLangsung = excluded.omzetLangsung,
+                            voucherAmount = excluded.voucherAmount,
+                            voucheredSales = excluded.voucheredSales
+                         WHERE
+                            ad_campaigns.biaya != excluded.biaya OR
+                            ad_campaigns.omzetIklan != excluded.omzetIklan OR
+                            ad_campaigns.impresi != excluded.impresi OR
+                            ad_campaigns.klik != excluded.klik OR
+                            ad_campaigns.konversi != excluded.konversi OR
+                            ad_campaigns.voucherAmount != excluded.voucherAmount OR
+                            ad_campaigns.status != excluded.status OR
+                            ad_campaigns.atc != excluded.atc`
                     ).bind(
                         String(c.campaignId),
                         String(c.periodKey),
@@ -183,31 +232,41 @@ export async function onRequestPost({ request, env }) {
                         c.status || '',
                         String(c.itemId || ''),
                         String(c.sku || ''),
-                        Number(c.biaya) || 0,
+                        biaya,
                         Number(c.omzetIklan) || 0,
                         Number(c.roas) || 0,
                         Number(c.acos) || 0,
-                        Number(c.impresi) || 0,
+                        impresi,
                         Number(c.klik) || 0,
                         Number(c.ctr) || 0,
                         Number(c.cpc) || 0,
+                        cpmVal,
                         Number(c.konversi) || 0,
                         Number(c.itemTerjual) || 0,
                         Number(c.dailyBudget) || 0,
                         Number(c.startTime) || 0,
                         Number(c.endTime) || 0,
-                        Number(c.updatedAt) || Date.now()
+                        Number(c.updatedAt) || Date.now(),
+                        String(c.modeBidding || ''),
+                        Number(c.atc) || 0,
+                        Number(c.atcRate) || 0,
+                        Number(c.convRate) || 0,
+                        Number(c.omzetLangsung) || 0,
+                        Number(c.voucherAmount) || 0,
+                        Number(c.voucheredSales) || 0
                     ));
                     adCampaignsSaved++;
                 }
-                if (aStmts.length > 0) await db.batch(aStmts);
+                for (let i = 0; i < aStmts.length; i += 200) {
+                    await db.batch(aStmts.slice(i, i + 200));
+                }
             };
 
             try {
                 await runAdUpsert();
             } catch (err) {
-                // Otomatis buat tabel jika user belum sempat menjalankan schema.sql terbaru di D1
-                await db.prepare(CREATE_AD_CAMPAIGNS_SQL).run();
+                // Otomatis buat tabel / tambah kolom baru jika belum dijalankan di D1
+                await ensureAdCampaignsSchema(db);
                 adCampaignsSaved = 0;
                 await runAdUpsert();
             }

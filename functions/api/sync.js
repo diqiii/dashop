@@ -41,22 +41,29 @@ CREATE TABLE IF NOT EXISTS ad_campaigns (
 )`;
 
 const EXTRA_AD_COLS = [
-    'cpm REAL DEFAULT 0',
-    "modeBidding TEXT DEFAULT ''",
-    'atc INTEGER DEFAULT 0',
-    'atcRate REAL DEFAULT 0',
-    'convRate REAL DEFAULT 0',
-    'omzetLangsung REAL DEFAULT 0',
-    'voucherAmount REAL DEFAULT 0',
-    'voucheredSales REAL DEFAULT 0'
+    ['cpm', 'REAL DEFAULT 0'],
+    ['modeBidding', "TEXT DEFAULT ''"],
+    ['atc', 'INTEGER DEFAULT 0'],
+    ['atcRate', 'REAL DEFAULT 0'],
+    ['convRate', 'REAL DEFAULT 0'],
+    ['omzetLangsung', 'REAL DEFAULT 0'],
+    ['voucherAmount', 'REAL DEFAULT 0'],
+    ['voucheredSales', 'REAL DEFAULT 0']
 ];
 
 async function ensureAdCampaignsSchema(db) {
     await db.prepare(CREATE_AD_CAMPAIGNS_SQL).run();
-    for (const colDef of EXTRA_AD_COLS) {
+    const info = await db.prepare('PRAGMA table_info(ad_campaigns)').all();
+    const existingCols = new Set((info.results || []).map((c) => String(c.name || '').toLowerCase()));
+    for (const [colName, colType] of EXTRA_AD_COLS) {
+        if (existingCols.has(colName.toLowerCase())) continue;
         try {
-            await db.prepare(`ALTER TABLE ad_campaigns ADD COLUMN ${colDef}`).run();
-        } catch (_) { /* kolom sudah ada */ }
+            await db.prepare(`ALTER TABLE ad_campaigns ADD COLUMN ${colName} ${colType}`).run();
+        } catch (err) {
+            if (!/duplicate column/i.test(String(err?.message || ''))) {
+                throw err;
+            }
+        }
     }
 }
 

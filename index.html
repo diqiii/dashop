@@ -1202,6 +1202,22 @@
                 <!-- Organic vs Ads & Top-Up Comparison Strip -->
                 <div id="adsMacroBanner" class="panel" style="display:none; margin-bottom:12px; padding:12px 14px;"></div>
 
+                <!-- Interactive Profit/Loss Charts (Global & Per Produk) -->
+                <div id="adsChartPanel" class="panel" style="display:none; margin-bottom:12px; padding:14px 16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+                        <div>
+                            <div style="font-size:14px; font-weight:800; color:var(--text);">Grafik Untung &amp; Rugi Iklan</div>
+                            <div style="font-size:11.5px; color:var(--muted);">Lihat komposisi profit/rugi secara menyeluruh atau bedah detail per produk/iklan.</div>
+                        </div>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                            <button type="button" id="adsChartTabGlobal" class="btn-ghost" onclick="setAdsChartMode('global')" style="font-weight:700; padding:6px 12px; border-radius:8px; border:1px solid var(--border);">Global (Keseluruhan)</button>
+                            <button type="button" id="adsChartTabProduct" class="btn-ghost" onclick="setAdsChartMode('product')" style="font-weight:700; padding:6px 12px; border-radius:8px; border:1px solid var(--border);">Per Produk / Iklan</button>
+                            <select id="adsChartProductSelect" class="chart-select" onchange="onAdsChartProductChange()" style="display:none; max-width:260px;"></select>
+                        </div>
+                    </div>
+                    <div id="adsChartBody"></div>
+                </div>
+
                 <!-- Campaign Cards List -->
                 <div id="adsCampaignList" style="display:flex; flex-direction:column; gap:10px;"></div>
             </section>
@@ -6198,6 +6214,289 @@
         };
     }
 
+    let _adsChartMode = 'global'; // 'global' | 'product'
+    let _adsChartProductId = '';
+    let _latestAdsEval = null;
+
+    function adsFmtShortRp(n) {
+        const v = Number(n) || 0;
+        const abs = Math.abs(v);
+        const sign = v < 0 ? '-' : '';
+        if (abs >= 1_000_000) return `${sign}Rp${(abs / 1_000_000).toFixed(2).replace(/\.?0+$/, '')}jt`;
+        if (abs >= 1_000) return `${sign}Rp${Math.round(abs / 1_000)}rb`;
+        return `${sign}Rp${Math.round(abs)}`;
+    }
+
+    function setAdsChartMode(mode, productId = null) {
+        _adsChartMode = mode === 'product' ? 'product' : 'global';
+        if (productId) _adsChartProductId = productId;
+        if (_latestAdsEval) renderAdsCharts(_latestAdsEval);
+    }
+
+    function onAdsChartProductChange() {
+        const sel = document.getElementById('adsChartProductSelect');
+        if (sel) _adsChartProductId = sel.value;
+        _adsChartMode = 'product';
+        if (_latestAdsEval) renderAdsCharts(_latestAdsEval);
+    }
+
+    function buildProfitBreakdownSvg(title, omzet, hpp, admin, biaya, voucher, profit) {
+        const items = [
+            { lbl: 'Omzet Iklan', val: omzet, color: '#2563eb' },
+            { lbl: 'Modal HPP', val: -(hpp || 0), color: '#64748b' },
+            { lbl: 'Pot. Admin', val: -(admin || 0), color: '#8b5cf6' },
+            { lbl: 'Biaya Iklan', val: -(biaya || 0), color: '#ea580c' },
+            { lbl: 'Voucher', val: -(voucher || 0), color: '#d97706' },
+            { lbl: 'Profit Bersih', val: profit ?? 0, color: (profit ?? 0) >= 0 ? '#16a34a' : '#dc2626' }
+        ];
+        const maxVal = Math.max(1, ...items.map(x => Math.abs(x.val)));
+        const rowH = 30;
+        const padTop = 8, padL = 96, padR = 96, barMaxW = 240;
+        const W = padL + barMaxW + padR;
+        const H = padTop + items.length * rowH + 8;
+
+        const rowsSvg = items.map((it, i) => {
+            const y = padTop + i * rowH;
+            const w = Math.max(2, (Math.abs(it.val) / maxVal) * barMaxW);
+            const pct = omzet > 0 ? ` (${((Math.abs(it.val) / omzet) * 100).toFixed(1)}%)` : '';
+            const valText = `${it.val > 0 && it.lbl === 'Profit Bersih' ? '+' : ''}${adsFmtShortRp(it.val)}`;
+            const isTotal = it.lbl === 'Profit Bersih';
+            return `
+                <g>
+                    <text x="${padL - 8}" y="${y + 17}" text-anchor="end" font-size="11.5" font-weight="${isTotal ? '800' : '600'}" fill="${isTotal ? '#0f172a' : '#475569'}">${adsEsc(it.lbl)}</text>
+                    <rect x="${padL}" y="${y + 5}" width="${barMaxW}" height="17" rx="4" fill="#f1f5f9"/>
+                    <rect x="${padL}" y="${y + 5}" width="${w.toFixed(1)}" height="17" rx="4" fill="${it.color}"/>
+                    <text x="${padL + barMaxW + 8}" y="${y + 17}" font-size="11" font-weight="${isTotal ? '800' : '600'}" fill="${isTotal ? it.color : '#334155'}">${adsEsc(valText + (isTotal || it.lbl !== 'Omzet Iklan' ? pct : ''))}</text>
+                </g>
+            `;
+        }).join('');
+
+        return `
+            <div style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:12px;">
+                <div style="font-size:12px; font-weight:700; color:var(--text); margin-bottom:6px;">${adsEsc(title)}</div>
+                <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block; overflow:visible;">${rowsSvg}</svg>
+            </div>
+        `;
+    }
+
+    function buildDivergingProfitChart(campaigns) {
+        const active = campaigns
+            .filter(c => c.estimasiProfit !== null && (c.biaya > 0 || c.omzetIklan > 0))
+            .sort((a, b) => (b.estimasiProfit || 0) - (a.estimasiProfit || 0));
+
+        if (active.length === 0) {
+            return '<div style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:20px; text-align:center; color:var(--muted); font-size:12.5px;">Belum ada data profit untuk digambarkan (pastikan HPP sudah diisi).</div>';
+        }
+
+        const shown = active.slice(0, 18);
+        const maxAbs = Math.max(1, ...shown.map(c => Math.abs(c.estimasiProfit || 0)));
+        const rowH = 28;
+        const labelW = 155, halfBarW = 125, valPad = 76;
+        const zeroX = labelW + valPad + halfBarW;
+        const W = zeroX + halfBarW + valPad;
+        const H = 22 + shown.length * rowH + 10;
+
+        const barsSvg = shown.map((c, idx) => {
+            const y = 20 + idx * rowH;
+            const p = c.estimasiProfit || 0;
+            const barW = Math.max(3, (Math.abs(p) / maxAbs) * halfBarW);
+            const isPos = p >= 0;
+            const x = isPos ? zeroX : (zeroX - barW);
+            const fill = isPos ? '#16a34a' : '#dc2626';
+            const shortName = c.namaKampanye.length > 23 ? c.namaKampanye.slice(0, 21) + '..' : c.namaKampanye;
+            const valX = isPos ? (zeroX + barW + 5) : (zeroX - barW - 5);
+            const anchor = isPos ? 'start' : 'end';
+            const valStr = `${p > 0 ? '+' : ''}${adsFmtShortRp(p)}`;
+            return `
+                <g style="cursor:pointer;" onclick="setAdsChartMode('product', '${adsEsc(c.campaignId)}')">
+                    <title>${adsEsc(c.namaKampanye)} — Profit: ${adsEsc(adsFmtRp(p))} (Klik untuk bedah produk)</title>
+                    <rect x="0" y="${y}" width="${W}" height="${rowH - 2}" rx="4" fill="transparent"/>
+                    <text x="${labelW - 6}" y="${y + 17}" text-anchor="end" font-size="11" font-weight="600" fill="#334155">${adsEsc(shortName)}</text>
+                    <rect x="${x.toFixed(1)}" y="${y + 5}" width="${barW.toFixed(1)}" height="16" rx="4" fill="${fill}"/>
+                    <text x="${valX.toFixed(1)}" y="${y + 17}" text-anchor="${anchor}" font-size="10.5" font-weight="700" fill="${fill}">${adsEsc(valStr)}</text>
+                </g>
+            `;
+        }).join('');
+
+        return `
+            <div style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+                    <span style="font-size:12px; font-weight:700; color:var(--text);">Ranking Untung (Hijau) vs Rugi (Merah) per Iklan</span>
+                    <span style="font-size:11px; color:var(--muted);">Klik batang untuk bedah detail produk</span>
+                </div>
+                <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block; overflow:visible;">
+                    <text x="${zeroX - 10}" y="12" text-anchor="end" font-size="10" font-weight="700" fill="#dc2626">← RUGI</text>
+                    <text x="${zeroX + 10}" y="12" text-anchor="start" font-size="10" font-weight="700" fill="#16a34a">UNTUNG →</text>
+                    <line x1="${zeroX}" y1="16" x2="${zeroX}" y2="${H - 4}" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3 3"/>
+                    ${barsSvg}
+                </svg>
+            </div>
+        `;
+    }
+
+    function buildProductFunnelAndRoasSvg(c) {
+        const steps = [
+            { lbl: 'Dilihat (Impresi)', val: c.impresi, sub: `CPM ${adsFmtShortRp(c.cpm)}`, pct: 100, color: '#64748b' },
+            { lbl: 'Klik', val: c.klik, sub: `CTR ${c.ctr.toFixed(2)}% • CPC ${adsFmtShortRp(c.cpc)}`, pct: c.impresi > 0 ? Math.min(100, Math.max(8, (c.klik / c.impresi) * 100 * 6)) : 0, color: '#2563eb' },
+            { lbl: 'Keranjang (ATC)', val: c.atc, sub: `ATC ${c.atcRate.toFixed(1)}%`, pct: c.klik > 0 ? Math.min(100, Math.max(8, (c.atc / c.klik) * 100 * 2)) : 0, color: '#d97706' },
+            { lbl: 'Konversi (Order)', val: c.konversi, sub: `CR ${c.convRate.toFixed(1)}% • ${c.itemTerjual} pcs`, pct: c.klik > 0 ? Math.min(100, Math.max(8, (c.konversi / c.klik) * 100 * 2)) : 0, color: '#16a34a' }
+        ];
+
+        const funnelHtml = steps.map(s => `
+            <div style="margin-bottom:7px;">
+                <div style="display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:2px;">
+                    <span style="font-weight:700; color:#334155;">${adsEsc(s.lbl)}</span>
+                    <span><b>${s.val.toLocaleString('id-ID')}</b> <span style="color:var(--muted);">(${adsEsc(s.sub)})</span></span>
+                </div>
+                <div style="height:10px; background:#e2e8f0; border-radius:999px; overflow:hidden;">
+                    <div style="height:100%; width:${s.val > 0 ? Math.max(4, s.pct).toFixed(1) : 0}%; background:${s.color}; border-radius:999px;"></div>
+                </div>
+            </div>
+        `).join('');
+
+        // ROAS vs BEROAS vs Target GMV Max meter
+        const maxRoas = Math.max(c.roas || 0, c.breakEvenRoas || 0, c.targetGmvMaxRoas || 0, 5);
+        const roasPct = Math.min(100, ((c.roas || 0) / maxRoas) * 100);
+        const bePct = c.breakEvenRoas ? Math.min(100, (c.breakEvenRoas / maxRoas) * 100) : null;
+        const tgtPct = c.targetGmvMaxRoas ? Math.min(100, (c.targetGmvMaxRoas / maxRoas) * 100) : null;
+
+        return `
+            <div style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:12px;">
+                <div style="font-size:12px; font-weight:700; color:var(--text); margin-bottom:8px;">Funnel Iklan &amp; Posisi ROAS vs Batas Impas</div>
+                ${funnelHtml}
+                <div style="margin-top:12px; padding-top:10px; border-top:1px dashed #cbd5e1;">
+                    <div style="display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:4px; flex-wrap:wrap; gap:6px;">
+                        <span>ROAS Aktual: <b style="color:${c.tone === 'red' ? '#dc2626' : '#16a34a'};">${c.roas.toFixed(2)}x</b></span>
+                        <span>BEROAS (Impas): <b>${c.breakEvenRoas ? c.breakEvenRoas.toFixed(2) + 'x' : '-'}</b></span>
+                        <span>Target GMV Max: <b style="color:#2563eb;">${c.targetGmvMaxRoas ? c.targetGmvMaxRoas.toFixed(1) + 'x' : '-'}</b></span>
+                    </div>
+                    <div style="position:relative; height:14px; background:#e2e8f0; border-radius:999px; overflow:visible;">
+                        <div style="height:100%; width:${roasPct.toFixed(1)}%; background:${c.tone === 'red' ? '#dc2626' : (c.tone === 'yellow' ? '#d97706' : '#16a34a')}; border-radius:999px;"></div>
+                        ${bePct !== null ? `<div title="BEROAS ${c.breakEvenRoas.toFixed(2)}x" style="position:absolute; top:-3px; bottom:-3px; left:${bePct.toFixed(1)}%; width:2.5px; background:#0f172a;"></div>` : ''}
+                        ${tgtPct !== null ? `<div title="Target GMV Max ${c.targetGmvMaxRoas.toFixed(1)}x" style="position:absolute; top:-3px; bottom:-3px; left:${tgtPct.toFixed(1)}%; width:2.5px; background:#2563eb;"></div>` : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function buildMultiPeriodTrendSvg(allCamps, campaignIdOrNull) {
+        const periods = [...new Set(allCamps.map(c => c.periodKey).filter(Boolean))].sort();
+        if (periods.length < 2) return '';
+
+        const pts = periods.map(p => {
+            const pRows = allCamps.filter(c => c.periodKey === p);
+            const ev = evaluateAdsForPeriod(pRows, p);
+            if (campaignIdOrNull) {
+                const found = ev.evaluated.find(x => x.campaignId === campaignIdOrNull);
+                return { p, profit: found?.estimasiProfit ?? 0, biaya: found?.biaya ?? 0, omzet: found?.omzetIklan ?? 0 };
+            }
+            return { p, profit: ev.totProfit ?? 0, biaya: ev.totBiaya, omzet: ev.totOmzetIklan };
+        });
+
+        const maxAbs = Math.max(1, ...pts.map(x => Math.max(Math.abs(x.profit), x.biaya)));
+        const W = 560, H = 150, padL = 56, padR = 20, padT = 18, padB = 30;
+        const plotW = W - padL - padR, plotH = H - padT - padB;
+        const zeroY = padT + plotH * 0.65;
+        const colW = plotW / pts.length;
+
+        const bars = pts.map((pt, i) => {
+            const cx = padL + i * colW + colW / 2;
+            const bw = Math.min(28, colW * 0.34);
+            const pH = (Math.abs(pt.profit) / maxAbs) * (plotH * 0.6);
+            const py = pt.profit >= 0 ? (zeroY - pH) : zeroY;
+            const bH = (pt.biaya / maxAbs) * (plotH * 0.6);
+            const lbl = pt.p.split('_')[0].slice(5);
+            return `
+                <g>
+                    <rect x="${(cx - bw - 2).toFixed(1)}" y="${(zeroY - bH).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(2, bH).toFixed(1)}" rx="3" fill="#ea580c" opacity="0.8"/>
+                    <rect x="${(cx + 2).toFixed(1)}" y="${py.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(2, pH).toFixed(1)}" rx="3" fill="${pt.profit >= 0 ? '#16a34a' : '#dc2626'}"/>
+                    <text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="10" fill="#475569">${adsEsc(lbl)}</text>
+                </g>
+            `;
+        }).join('');
+
+        return `
+            <div style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:12px; margin-top:10px;">
+                <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+                    <span>Tren Antar Periode (${campaignIdOrNull ? 'Produk Terpilih' : 'Global'})</span>
+                    <span style="font-size:11px; font-weight:600; color:var(--muted);">🟧 Biaya Iklan • 🟩 Profit / 🟥 Rugi</span>
+                </div>
+                <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">
+                    <line x1="${padL}" y1="${zeroY}" x2="${W - padR}" y2="${zeroY}" stroke="#94a3b8" stroke-width="1"/>
+                    ${bars}
+                </svg>
+            </div>
+        `;
+    }
+
+    function renderAdsCharts(res) {
+        _latestAdsEval = res;
+        const panel = document.getElementById('adsChartPanel');
+        const body = document.getElementById('adsChartBody');
+        const tabG = document.getElementById('adsChartTabGlobal');
+        const tabP = document.getElementById('adsChartTabProduct');
+        const prodSel = document.getElementById('adsChartProductSelect');
+        if (!panel || !body) return;
+
+        panel.style.display = 'block';
+        const isProd = _adsChartMode === 'product';
+        if (tabG) {
+            tabG.style.background = !isProd ? '#0f172a' : '#fff';
+            tabG.style.color = !isProd ? '#fff' : '#334155';
+        }
+        if (tabP) {
+            tabP.style.background = isProd ? '#0f172a' : '#fff';
+            tabP.style.color = isProd ? '#fff' : '#334155';
+        }
+
+        const sortedForSelect = [...res.evaluated].sort((a, b) => b.biaya - a.biaya);
+        if (prodSel) {
+            prodSel.style.display = isProd ? 'inline-block' : 'none';
+            prodSel.innerHTML = sortedForSelect.map(c => {
+                const short = c.namaKampanye.length > 42 ? c.namaKampanye.slice(0, 40) + '..' : c.namaKampanye;
+                return `<option value="${adsEsc(c.campaignId)}">${adsEsc(short)} (${adsEsc(c.label)})</option>`;
+            }).join('');
+            if (!_adsChartProductId || !sortedForSelect.some(x => x.campaignId === _adsChartProductId)) {
+                _adsChartProductId = sortedForSelect[0]?.campaignId || '';
+            }
+            prodSel.value = _adsChartProductId;
+        }
+
+        const allCamps = loadPersistedAdCampaigns();
+        const includeVoucher = document.getElementById('adsIncludeVoucherChk')?.checked !== false;
+
+        if (!isProd) {
+            const totHpp = res.evaluated.reduce((s, x) => s + (x.estimasiHpp || 0), 0);
+            const totAdmin = res.evaluated.reduce((s, x) => s + (x.estimasiAdmin || 0), 0);
+            const effVoucher = includeVoucher ? res.totVoucher : 0;
+            body.innerHTML = `
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:12px;">
+                    ${buildProfitBreakdownSvg('Bedah Aliran Profit Global (Semua Iklan)', res.totOmzetIklan, totHpp, totAdmin, res.totBiaya, effVoucher, res.totProfit)}
+                    ${buildDivergingProfitChart(res.evaluated)}
+                </div>
+                ${buildMultiPeriodTrendSvg(allCamps, null)}
+            `;
+        } else {
+            const camp = res.evaluated.find(x => x.campaignId === _adsChartProductId) || sortedForSelect[0];
+            if (!camp) {
+                body.innerHTML = '<div style="color:var(--muted); font-size:12.5px;">Pilih produk untuk melihat grafik.</div>';
+                return;
+            }
+            const effVoucher = includeVoucher ? camp.voucherAmount : 0;
+            body.innerHTML = `
+                <div style="margin-bottom:8px; font-size:12.5px; font-weight:700; color:var(--text);">
+                    📦 ${adsEsc(camp.namaKampanye)} <span style="font-weight:600; color:var(--muted);">(${adsEsc(camp.hppSource)})</span>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:12px;">
+                    ${buildProfitBreakdownSvg('Bedah Profit & Biaya Produk Ini', camp.omzetIklan, camp.estimasiHpp || 0, camp.estimasiAdmin || 0, camp.biaya, effVoucher, camp.estimasiProfit)}
+                    ${buildProductFunnelAndRoasSvg(camp)}
+                </div>
+                ${buildMultiPeriodTrendSvg(allCamps, camp.campaignId)}
+            `;
+        }
+    }
+
     function renderAdsAnalysis(forcePeriodKey = null) {
         const allCamps = loadPersistedAdCampaigns();
         const periodSel = document.getElementById('adsPeriodSelect');
@@ -6226,6 +6525,8 @@
             if (badgeEl) badgeEl.style.display = 'none';
             if (kpiGrid) kpiGrid.innerHTML = '';
             if (macroBanner) macroBanner.style.display = 'none';
+            const cp = document.getElementById('adsChartPanel');
+            if (cp) cp.style.display = 'none';
             if (basisEl) basisEl.textContent = '';
             if (listEl) {
                 listEl.innerHTML = `
@@ -6241,6 +6542,7 @@
         }
 
         const res = evaluateAdsForPeriod(periodCamps, activePeriod);
+        renderAdsCharts(res);
         if (badgeEl) {
             if (res.redCount > 0) { badgeEl.style.display = 'inline-block'; badgeEl.textContent = String(res.redCount); }
             else badgeEl.style.display = 'none';
@@ -6345,6 +6647,7 @@
                         <div style="text-align:right; flex-shrink:0;">
                             <div style="font-size:11px; color:var(--muted); font-weight:600;">Est. Profit Bersih</div>
                             <div style="font-size:17px; font-weight:800; color:${st.txt};">${profitStr}</div>
+                            <button type="button" onclick="setAdsChartMode('product', '${adsEsc(c.campaignId)}'); document.getElementById('adsChartPanel')?.scrollIntoView({behavior:'smooth', block:'start'});" style="margin-top:4px; background:#f1f5f9; color:#334155; border:1px solid var(--border); padding:3px 8px; border-radius:6px; font-size:10.5px; font-weight:700; cursor:pointer;">📈 Grafik</button>
                         </div>
                     </div>
 

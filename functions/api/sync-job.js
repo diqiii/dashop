@@ -65,6 +65,13 @@ export async function onRequestPost({ request, env }) {
         const now = Date.now();
 
         if (action === 'request') {
+            if (body?.force) {
+                await db.prepare(
+                    `UPDATE sync_jobs SET status = 'cancelled', finishedAt = ?, message = 'Digantikan perintah baru.'
+                     WHERE status IN ('pending', 'running')`
+                ).bind(now).run();
+            }
+
             const latest = await db.prepare(
                 `SELECT * FROM sync_jobs ORDER BY requestedAt DESC LIMIT 1`
             ).first();
@@ -82,7 +89,7 @@ export async function onRequestPost({ request, env }) {
                 }
             }
 
-            if (latest && latest.status !== 'cancelled' && (now - (Number(latest.requestedAt) || 0)) < COOLDOWN_MS) {
+            if (latest && latest.status !== 'cancelled' && latest.status !== 'error' && (now - (Number(latest.requestedAt) || 0)) < COOLDOWN_MS) {
                 return withCors(json({
                     ok: false,
                     error: 'Tunggu sebentar (jeda minimal 1 menit) sebelum mengirim permintaan baru.',
@@ -108,15 +115,7 @@ export async function onRequestPost({ request, env }) {
         }
 
         if (action === 'cancel') {
-            if (body?.id) {
-                await db.prepare(
-                    `UPDATE sync_jobs
-                     SET status = 'cancelled', finishedAt = ?, message = ?
-                     WHERE id = ? AND status IN ('pending', 'running')`
-                ).bind(now, 'Dibatalkan dari HP.', String(body.id)).run();
-                const job = await db.prepare(`SELECT * FROM sync_jobs WHERE id = ?`).bind(String(body.id)).first();
-                return withCors(json({ ok: true, job }));
-            }
+            // Batalkan SEMUA job yang masih pending/running agar tidak ada antrean lama yang mengunci
             await db.prepare(
                 `UPDATE sync_jobs
                  SET status = 'cancelled', finishedAt = ?, message = ?

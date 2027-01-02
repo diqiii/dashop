@@ -5514,6 +5514,7 @@
 <script>
     let _rsPollTimer = null;
     let _rsCurrentJobId = '';
+    let _rsForceNext = false;
     function openRemoteSyncModal() {
         const m = document.getElementById('remoteSyncModal');
         if (!m) return;
@@ -5615,8 +5616,9 @@
             const res = await fetch(cloudApiUrl + '/api/sync-job', {
                 method: 'POST',
                 headers: { 'Authorization': 'Bearer ' + sessionToken, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'request', platforms })
+                body: JSON.stringify({ action: 'request', platforms, force: Boolean(_rsForceNext) })
             });
+            _rsForceNext = false;
             const rawText = await res.text();
             let data = null;
             try { data = JSON.parse(rawText); } catch (_) {}
@@ -5643,20 +5645,32 @@
         const cancelBtn = document.getElementById('rsCancelBtn');
         if (cancelBtn) { cancelBtn.disabled = true; cancelBtn.textContent = 'Membatalkan...'; }
         try {
-            const res = await fetch(cloudApiUrl + '/api/sync-job', {
+            let res = await fetch(cloudApiUrl + '/api/sync-job', {
                 method: 'POST',
                 headers: { 'Authorization': 'Bearer ' + sessionToken, 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'cancel', id: _rsCurrentJobId || undefined })
             });
-            const data = await res.json().catch(() => ({}));
-            if (_rsPollTimer) { clearInterval(_rsPollTimer); _rsPollTimer = null; }
-            if (res.ok && data.job) {
-                renderRemoteSyncStatus(data.job);
-            } else {
-                renderRemoteSyncStatus({ status: 'cancelled', requestedAt: Date.now(), message: 'Perintah dibatalkan.' });
+            let data = await res.json().catch(() => ({}));
+
+            // Fallback kompatibilitas jika sync-job.js di server masih versi sebelum ada action 'cancel'
+            if (!res.ok && _rsCurrentJobId && /Action tidak dikenal/i.test(data?.error || '')) {
+                res = await fetch(cloudApiUrl + '/api/sync-job', {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + sessionToken, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'complete', id: _rsCurrentJobId, status: 'error', message: 'Dibatalkan dari HP.' })
+                });
+                data = await res.json().catch(() => ({}));
             }
+
+            if (!res.ok) {
+                renderRemoteSyncStatus({ status: 'error', message: data?.error || `Gagal membatalkan di server (HTTP ${res.status}).` });
+                return;
+            }
+            if (_rsPollTimer) { clearInterval(_rsPollTimer); _rsPollTimer = null; }
+            _rsForceNext = true;
+            renderRemoteSyncStatus(data.job || { status: 'cancelled', requestedAt: Date.now(), message: 'Perintah dibatalkan dari HP.' });
         } catch (e) {
-            renderRemoteSyncStatus({ status: 'error', message: 'Gagal membatalkan perintah.' });
+            renderRemoteSyncStatus({ status: 'error', message: 'Gagal membatalkan perintah: ' + (e?.message || 'jaringan') });
         } finally {
             if (cancelBtn) { cancelBtn.disabled = false; cancelBtn.textContent = 'Batalkan'; }
         }

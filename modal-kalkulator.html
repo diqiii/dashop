@@ -635,7 +635,10 @@
 <div class="container">
     <div class="topbar-row">
         <a href="index.html" class="back-link">← Kembali ke Dashboard</a>
-        <button type="button" class="btn-sync" id="refreshCloudBtn" onclick="refreshFromCloud()">↻ Segarkan Data</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn-sync" id="remoteUpdateBtn" onclick="triggerRemoteUpdateFromCalc()" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;">☁️ Update via STB</button>
+            <button type="button" class="btn-sync" id="refreshCloudBtn" onclick="refreshFromCloud()">↻ Segarkan Data</button>
+        </div>
     </div>
 
     <div class="page-header">
@@ -761,10 +764,77 @@
     const LS_ORDERS = 'rekapAdvDiqi_ordersV2';
     const LS_ADSPEND = 'rekapAdvDiqi_adSpendV2';
     const LS_UNCLASSIFIED = 'rekapAdvDiqi_unclassifiedV1';
+    const LS_WITHDRAWALS = 'rekapAdvDiqi_withdrawalsV1';
+    const LS_PENCAIRAN = 'rekapAdvDiqi_pencairanV1';
     const LS_SKU_OVERRIDE = 'rekapAdvDiqi_skuOverrideV1';
     const LS_RETUR_CONFIRM = 'rekapAdvDiqi_returConfirmV1';
     const SCAN_SESSION_KEY = 'modalKalkulator_scanSession_v2';
     const LEGACY_SESSION_KEY = 'modalKalkulator_scanSession';
+
+    // Shared IndexedDB cache (identical database & store as index.html so >5MB order history never hits QuotaExceededError!)
+    const IDB_NAME = 'dashop_cache_v1';
+    const IDB_STORE = 'kv';
+    const memoryStore = {};
+    let idbPromise = null;
+
+    function openDashopIdb() {
+        if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+        if (idbPromise) return idbPromise;
+        idbPromise = new Promise((resolve) => {
+            try {
+                const req = indexedDB.open(IDB_NAME, 1);
+                req.onupgradeneeded = () => {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => resolve(null);
+            } catch (e) { resolve(null); }
+        });
+        return idbPromise;
+    }
+
+    function storeSetObject(key, val) {
+        memoryStore[key] = val;
+        openDashopIdb().then(db => {
+            if (!db) return;
+            try {
+                const tx = db.transaction(IDB_STORE, 'readwrite');
+                tx.objectStore(IDB_STORE).put(val, key);
+            } catch (e) {}
+        });
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* aman jika >5MB */ }
+    }
+
+    function storeGetObject(key, fallback) {
+        if (memoryStore[key] !== undefined) return memoryStore[key];
+        try {
+            const raw = localStorage.getItem(key);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                memoryStore[key] = parsed;
+                return parsed;
+            }
+        } catch (e) {}
+        return fallback;
+    }
+
+    async function hydrateFromSharedIdb() {
+        const db = await openDashopIdb();
+        if (!db) return;
+        const keys = [LS_ORDERS, LS_ADSPEND, LS_UNCLASSIFIED, LS_WITHDRAWALS, LS_PENCAIRAN, LS_SKU_OVERRIDE, LS_RETUR_CONFIRM];
+        await Promise.all(keys.map(k => new Promise((resolve) => {
+            try {
+                const tx = db.transaction(IDB_STORE, 'readonly');
+                const req = tx.objectStore(IDB_STORE).get(k);
+                req.onsuccess = () => {
+                    if (req.result !== undefined && req.result !== null) memoryStore[k] = req.result;
+                    resolve();
+                };
+                req.onerror = () => resolve();
+            } catch (e) { resolve(); }
+        })));
+    }
 
     let ordersDB = {};
     let ordersList = [];
@@ -772,6 +842,10 @@
     let skuOverrides = {};
     let cloudApiUrl = '';
     let sessionToken = '';
+    let lastCloudPullAt = 0;
+    let sessionUpdatedAt = 0;
+    let syncSessionTimer = null;
+    let remotePollTimer = null;
 
     let selectedSet = new Set(); // Set of noPesanan
     let unmatchedList = [];      // [{ time, code }]
@@ -819,14 +893,100 @@
         btn.textContent = '⏳ Memuat...';
         try {
             await loadFromCloudThenInit(false);
-            showFeedback('✅ Data terbaru dari cloud berhasil dimuat.', 'ok');
+            showFeedback('✅ Data terbaru dari Dashop Cloud berhasil disinkronkan.', 'ok');
         } finally {
             btn.disabled = false;
             btn.textContent = '↻ Segarkan Data';
         }
     }
 
+    async function triggerRemoteUpdateFromCalc() {
+        if (!sessionToken) { showLoginGate(); return; }
+        const btn = document.getElementById('remoteUpdateBtn');
+        if (remotePollTimer) {
+            clearInterval(remotePollTimer);
+            remotePollTimer = null;
+            await fetch(cloudApiUrl + '/api/sync-job', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + sessionToken, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'cancel' })
+            }).catch(() => {});
+            btn.textContent = '☁️ Update via STB';
+            showFeedback('⏹️ Permintaan update via STB dibatalkan.', 'warn');
+            return;
+        }
+        btn.textContent = '⏳ Menunggu STB... (Batalkan)';
+        showFeedback('📡 Mengirim perintah ekspor Shopee + TikTok ke STB rumah...', 'ok');
+        try {
+            const reqRes = await fetch(cloudApiUrl + '/api/sync-job', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + sessionToken, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'request', platforms: ['shopee', 'tiktok'], force: true })
+            });
+            const reqData = await reqRes.json().catch(() => ({}));
+            if (!reqRes.ok || !reqData.job) {
+                btn.textContent = '☁️ Update via STB';
+                showFeedback('❌ ' + (reqData.error || 'Gagal mengirim perintah ke STB.'), 'err');
+                return;
+            }
+            const jobId = reqData.job.id;
+            remotePollTimer = setInterval(async () => {
+                try {
+                    const pRes = await fetch(cloudApiUrl + '/api/sync-job?id=' + encodeURIComponent(jobId), {
+                        headers: { 'Authorization': 'Bearer ' + sessionToken }
+                    });
+                    if (!pRes.ok) return;
+                    const pData = await pRes.json();
+                    const j = pData.job;
+                    if (!j) return;
+                    if (j.status === 'pending' || j.status === 'running') {
+                        if (j.message) showFeedback('⏳ ' + j.message, 'ok');
+                        return;
+                    }
+                    clearInterval(remotePollTimer);
+                    remotePollTimer = null;
+                    btn.textContent = '☁️ Update via STB';
+                    if (j.status === 'done') {
+                        await loadFromCloudThenInit(false);
+                        showFeedback('✅ ' + (j.message || 'Data pesanan terbaru berhasil ditarik dari STB!'), 'ok');
+                    } else {
+                        showFeedback('⚠️ ' + (j.message || 'Update STB belum berhasil.'), 'warn');
+                    }
+                } catch (_) {}
+            }, 3000);
+        } catch (e) {
+            btn.textContent = '☁️ Update via STB';
+            showFeedback('❌ Gagal menghubungi server Dashop.', 'err');
+        }
+    }
+
+    function applyRemoteCalcSession(cs) {
+        if (!cs || typeof cs !== 'object') return;
+        const remoteAt = Number(cs.updatedAt) || 0;
+        if (cs.dateStr !== todayStr()) return;
+        if (remoteAt <= sessionUpdatedAt) return;
+        sessionUpdatedAt = remoteAt;
+        selectedSet = new Set(Array.isArray(cs.selectedIds) ? cs.selectedIds : []);
+        unmatchedList = Array.isArray(cs.unmatchedList) ? cs.unmatchedList : [];
+        try {
+            localStorage.setItem(SCAN_SESSION_KEY, JSON.stringify({
+                dateStr: todayStr(),
+                selectedIds: Array.from(selectedSet),
+                unmatchedList,
+                updatedAt: sessionUpdatedAt
+            }));
+        } catch (e) {}
+    }
+
     async function loadFromCloudThenInit(restoreSession = true) {
+        await hydrateFromSharedIdb();
+        if (restoreSession) loadScanSession();
+        // Render cached IndexedDB data immediately so UI feels instant before network finishes
+        if (Object.keys(ordersDB).length === 0) {
+            loadData();
+            renderAll();
+        }
+
         try {
             const res = await fetch(cloudApiUrl + '/api/data', {
                 headers: { 'Authorization': 'Bearer ' + sessionToken }
@@ -839,18 +999,22 @@
             }
             if (res.ok) {
                 const data = await res.json();
-                localStorage.setItem(LS_ORDERS, JSON.stringify(data.orders || {}));
-                localStorage.setItem(LS_ADSPEND, JSON.stringify(data.adSpend || {}));
-                localStorage.setItem(LS_UNCLASSIFIED, JSON.stringify(data.unclassified || {}));
-                localStorage.setItem('hppCacheData', JSON.stringify(data.hppVersions || []));
-                localStorage.setItem(LS_SKU_OVERRIDE, JSON.stringify(data.skuOverrides || {}));
-                localStorage.setItem(LS_RETUR_CONFIRM, JSON.stringify(data.returConfirmations || {}));
+                lastCloudPullAt = Date.now();
+                storeSetObject(LS_ORDERS, data.orders || {});
+                storeSetObject(LS_ADSPEND, data.adSpend || {});
+                storeSetObject(LS_UNCLASSIFIED, data.unclassified || {});
+                if (data.withdrawals) storeSetObject(LS_WITHDRAWALS, data.withdrawals);
+                if (data.pencairan) storeSetObject(LS_PENCAIRAN, data.pencairan);
+                try { localStorage.setItem('hppCacheData', JSON.stringify(data.hppVersions || [])); } catch (e) {}
+                memoryStore['hppCacheData'] = data.hppVersions || [];
+                storeSetObject(LS_SKU_OVERRIDE, data.skuOverrides || {});
+                storeSetObject(LS_RETUR_CONFIRM, data.returConfirmations || {});
+                if (data.calcSession) applyRemoteCalcSession(data.calcSession);
             }
         } catch (e) {
-            console.error('Gagal ambil data cloud, pakai cache lokal:', e);
+            console.error('Gagal ambil data cloud, pakai cache IndexedDB/lokal:', e);
         }
         loadData();
-        if (restoreSession) loadScanSession();
         // Prune selected IDs that no longer exist in DB
         selectedSet = new Set([...selectedSet].filter(id => Boolean(ordersDB[id])));
         renderAll();
@@ -999,13 +1163,16 @@
     }
 
     function loadData() {
-        let rawOrders = {};
-        try { rawOrders = JSON.parse(localStorage.getItem(LS_ORDERS)) || {}; } catch (e) { rawOrders = {}; }
-        try {
-            const rawHpp = JSON.parse(localStorage.getItem('hppCacheData'));
-            hppVersions = Array.isArray(rawHpp) ? rawHpp : [];
-        } catch (e) { hppVersions = []; }
-        try { skuOverrides = JSON.parse(localStorage.getItem(LS_SKU_OVERRIDE)) || {}; } catch (e) { skuOverrides = {}; }
+        const rawOrders = storeGetObject(LS_ORDERS, {}) || {};
+        if (Array.isArray(memoryStore['hppCacheData'])) {
+            hppVersions = memoryStore['hppCacheData'];
+        } else {
+            try {
+                const rawHpp = JSON.parse(localStorage.getItem('hppCacheData'));
+                hppVersions = Array.isArray(rawHpp) ? rawHpp : [];
+            } catch (e) { hppVersions = []; }
+        }
+        skuOverrides = storeGetObject(LS_SKU_OVERRIDE, {}) || {};
 
         ordersDB = {};
         ordersList = [];
@@ -1017,13 +1184,18 @@
         }
         ordersList.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
 
+        const totalSkus = new Set();
+        for (const v of hppVersions) {
+            Object.keys(v.prices || {}).forEach(k => totalSkus.add(k));
+        }
+
         const statusEl = document.getElementById('dataStatus');
         if (ordersList.length === 0) {
             statusEl.className = 'data-status warn';
-            statusEl.innerHTML = `⚠️ Belum ada data pesanan. <a href="index.html">Buka Dashboard</a> & upload data dulu.`;
+            statusEl.innerHTML = `⚠️ Belum ada data pesanan. Klik <b>☁️ Update via STB</b> di atas atau <a href="index.html">Buka Dashboard</a>.`;
         } else {
             statusEl.className = 'data-status ok';
-            statusEl.innerHTML = `✅ ${ordersList.length} pesanan & ${hppVersions.length} periode HPP siap dipakai.`;
+            statusEl.innerHTML = `✅ Sinkron Dashop: <b>${ordersList.length.toLocaleString('id-ID')} pesanan</b> & <b>${totalSkus.size} SKU HPP</b> siap dipakai.`;
         }
     }
 
@@ -1790,6 +1962,7 @@
             if (saved && saved.dateStr === todayStr()) {
                 selectedSet = new Set(Array.isArray(saved.selectedIds) ? saved.selectedIds : []);
                 unmatchedList = Array.isArray(saved.unmatchedList) ? saved.unmatchedList : [];
+                sessionUpdatedAt = Number(saved.updatedAt) || 0;
                 return;
             }
             // Migrate legacy scan session if from today
@@ -1798,16 +1971,48 @@
                 const ids = (legacy.scannedList || []).map(s => s.noPesanan).filter(Boolean);
                 selectedSet = new Set(ids);
                 unmatchedList = Array.isArray(legacy.unmatchedList) ? legacy.unmatchedList : [];
+                sessionUpdatedAt = Date.now();
             }
         } catch (e) {}
     }
-    function saveScanSession() {
-        localStorage.setItem(SCAN_SESSION_KEY, JSON.stringify({
-            dateStr: todayStr(),
-            selectedIds: Array.from(selectedSet),
-            unmatchedList
-        }));
+
+    function queuePushCalcSessionToCloud() {
+        if (!sessionToken || !cloudApiUrl) return;
+        clearTimeout(syncSessionTimer);
+        syncSessionTimer = setTimeout(() => {
+            fetch(cloudApiUrl + '/api/sync', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + sessionToken, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    calcSession: {
+                        dateStr: todayStr(),
+                        selectedIds: Array.from(selectedSet),
+                        unmatchedList: unmatchedList.slice(0, 200),
+                        updatedAt: sessionUpdatedAt
+                    }
+                })
+            }).catch(() => {});
+        }, 1200);
     }
+
+    function saveScanSession() {
+        sessionUpdatedAt = Date.now();
+        try {
+            localStorage.setItem(SCAN_SESSION_KEY, JSON.stringify({
+                dateStr: todayStr(),
+                selectedIds: Array.from(selectedSet),
+                unmatchedList,
+                updatedAt: sessionUpdatedAt
+            }));
+        } catch (e) {}
+        queuePushCalcSessionToCloud();
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && sessionToken && (Date.now() - lastCloudPullAt > 45000)) {
+            loadFromCloudThenInit(false);
+        }
+    });
 
     window.addEventListener('DOMContentLoaded', () => {
         if (window.pdfjsLib) {

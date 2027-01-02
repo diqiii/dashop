@@ -84,8 +84,11 @@ export async function onRequestPost({ request, env }) {
         let adCampaignsSaved = 0;
         let adSpendSaved = 0;
         let unclassifiedSaved = 0;
+        let withdrawalsSaved = 0;
         let hppVersionSaved = 0;
         let hppSaved = false;
+        let hppDeleted = false;
+        let calcSessionSaved = false;
 
         // 1. Upsert Orders (parsial, tidak menghapus pesanan lama)
         if (Array.isArray(body.orders) && body.orders.length > 0) {
@@ -314,9 +317,50 @@ export async function onRequestPost({ request, env }) {
             if (uStmts.length > 0) await db.batch(uStmts);
         }
 
-        // 6. Upsert satu periode HPP (dari upload file HPP di ekstensi)
+        // 5b. Upsert withdrawals (riwayat penarikan dana ke rekening bank)
+        if (Array.isArray(body.withdrawals) && body.withdrawals.length > 0) {
+            await db.prepare(
+                `CREATE TABLE IF NOT EXISTS withdrawals (
+                    key TEXT PRIMARY KEY,
+                    platform TEXT DEFAULT '',
+                    refId TEXT DEFAULT '',
+                    account TEXT DEFAULT '',
+                    description TEXT DEFAULT '',
+                    status TEXT DEFAULT '',
+                    amount REAL DEFAULT 0,
+                    timestamp INTEGER DEFAULT 0
+                )`
+            ).run();
+            const wStmts = [];
+            for (const w of body.withdrawals) {
+                if (!w || typeof w.amount !== 'number') continue;
+                const ts = Number(w.timestamp) || 0;
+                const plat = w.platform || 'Tiktok';
+                const refId = w.refId || '';
+                const key = w.key || `${plat}_${refId || ts}_${w.amount}`;
+                const st = w.status || '';
+                const acc = w.account || '';
+                const desc = w.description || 'Penarikan Dana';
+                wStmts.push(db.prepare(
+                    `INSERT INTO withdrawals (key, platform, refId, account, description, status, amount, timestamp)
+                     VALUES (?,?,?,?,?,?,?,?)
+                     ON CONFLICT(key) DO UPDATE SET
+                        status = excluded.status,
+                        amount = excluded.amount,
+                        account = COALESCE(NULLIF(excluded.account, ''), withdrawals.account)
+                     WHERE withdrawals.amount != excluded.amount OR withdrawals.status != excluded.status`
+                ).bind(key, plat, refId, acc, desc, st, w.amount, ts));
+                withdrawalsSaved++;
+            }
+            if (wStmts.length > 0) await db.batch(wStmts);
+        }
+
+        // 6. Upsert satu periode HPP (dari upload file HPP di ekstensi, dukung replaceAll)
         if (body.hppVersion && body.hppVersion.id && body.hppVersion.prices) {
             const hv = body.hppVersion;
+            if (body.hppReplaceAll) {
+                await db.prepare('DELETE FROM hpp_prices').run();
+            }
             const hStmts = [];
             for (const [rawSku, rawHarga] of Object.entries(hv.prices)) {
                 const skuClean = String(rawSku || '').trim().toUpperCase();
@@ -328,14 +372,17 @@ export async function onRequestPost({ request, env }) {
                      ON CONFLICT(versionId, sku) DO UPDATE SET
                         harga = excluded.harga,
                         label = excluded.label,
-                        effectiveFrom = excluded.effectiveFrom`
-                ).bind(String(hv.id), String(hv.label || 'Upload Ekstensi'), Number(hv.effectiveFrom) || 0, skuClean, harga));
+                        effectiveFrom = excluded.effectiveFrom
+                     WHERE hpp_prices.harga != excluded.harga`
+                ).bind(String(hv.id), String(hv.label || 'Sinkron Ekstensi'), Number(hv.effectiveFrom) || 0, skuClean, harga));
                 hppVersionSaved++;
             }
-            if (hStmts.length > 0) await db.batch(hStmts);
+            for (let i = 0; i < hStmts.length; i += 200) {
+                await db.batch(hStmts.slice(i, i + 200));
+            }
         }
 
-        // 7. Input cepat HPP per SKU dari popup tag iklan
+        // 7. Input cepat HPP per SKU dari ekstensi atau popup tag iklan
         if (body.hppQuickUpdate && body.hppQuickUpdate.sku && Number(body.hppQuickUpdate.harga) >= 0) {
             const skuClean = String(body.hppQuickUpdate.sku).trim().toUpperCase();
             const harga = Number(body.hppQuickUpdate.harga);
@@ -351,10 +398,55 @@ export async function onRequestPost({ request, env }) {
                 await db.prepare(
                     `INSERT INTO hpp_prices (versionId, label, effectiveFrom, sku, harga)
                      VALUES (?,?,?,?,?)
-                     ON CONFLICT(versionId, sku) DO UPDATE SET harga = excluded.harga`
+                     ON CONFLICT(versionId, sku) DO UPDATE SET harga = excluded.harga
+                     WHERE hpp_prices.harga != excluded.harga`
                 ).bind(versionId, label, effectiveFrom, skuClean, harga).run();
                 hppSaved = true;
             }
+        }
+
+        // 8. Hapus SKU HPP dari ekstensi
+        if (body.hppDeleteSku && body.hppDeleteSku.sku) {
+            const skuClean = String(body.hppDeleteSku.sku).trim().toUpperCase();
+            if (skuClean === '__ALL__') {
+                await db.prepare('DELETE FROM hpp_prices').run();
+                hppDeleted = true;
+            } else if (skuClean) {
+                await db.prepare('DELETE FROM hpp_prices WHERE UPPER(TRIM(sku)) = ?').bind(skuClean).run();
+                hppDeleted = true;
+            }
+        }
+
+        // 9. Sinkronisasi sesi checklist Kalkulator HPP Harian antar perangkat (HP, Dashboard, Ekstensi)
+        if (body.calcSession && typeof body.calcSession === 'object') {
+            await db.prepare(
+                `CREATE TABLE IF NOT EXISTS calc_session (
+                    id TEXT PRIMARY KEY,
+                    dateStr TEXT DEFAULT '',
+                    selectedJson TEXT DEFAULT '[]',
+                    unmatchedJson TEXT DEFAULT '[]',
+                    updatedAt INTEGER DEFAULT 0
+                )`
+            ).run();
+            const cs = body.calcSession;
+            const dateStr = String(cs.dateStr || '');
+            const selectedJson = JSON.stringify(Array.isArray(cs.selectedIds) ? cs.selectedIds : []);
+            const unmatchedJson = JSON.stringify(Array.isArray(cs.unmatchedList) ? cs.unmatchedList.slice(0, 200) : []);
+            const updatedAt = Number(cs.updatedAt) || Date.now();
+            await db.prepare(
+                `INSERT INTO calc_session (id, dateStr, selectedJson, unmatchedJson, updatedAt)
+                 VALUES ('daily', ?, ?, ?, ?)
+                 ON CONFLICT(id) DO UPDATE SET
+                    dateStr = excluded.dateStr,
+                    selectedJson = excluded.selectedJson,
+                    unmatchedJson = excluded.unmatchedJson,
+                    updatedAt = excluded.updatedAt
+                 WHERE excluded.updatedAt >= calc_session.updatedAt
+                   AND (calc_session.selectedJson != excluded.selectedJson
+                        OR calc_session.unmatchedJson != excluded.unmatchedJson
+                        OR calc_session.dateStr != excluded.dateStr)`
+            ).bind(dateStr, selectedJson, unmatchedJson, updatedAt).run();
+            calcSessionSaved = true;
         }
 
         return withCors(json({
@@ -364,8 +456,11 @@ export async function onRequestPost({ request, env }) {
             adCampaignsSaved,
             adSpendSaved,
             unclassifiedSaved,
+            withdrawalsSaved,
             hppVersionSaved,
-            hppSaved
+            hppSaved,
+            hppDeleted,
+            calcSessionSaved
         }));
     } catch (e) {
         return withCors(json({ error: 'Gagal sinkronisasi parsial: ' + e.message }, 500));

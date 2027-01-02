@@ -2114,6 +2114,9 @@
         storeSetObject(LS_ORDERS, data.orders || {});
         storeSetObject(LS_ADSPEND, data.adSpend || {});
         storeSetObject(LS_UNCLASSIFIED, data.unclassified || {});
+        if (data.withdrawals && typeof data.withdrawals === 'object') {
+            storeSetObject(LS_WITHDRAWALS, data.withdrawals);
+        }
         storeSetObject(LS_PENCAIRAN, data.pencairan || {});
         safeLocalStorageSet('hppCacheData', JSON.stringify(data.hppVersions || []));
         storeSetObject(LS_SKU_OVERRIDE, data.skuOverrides || {});
@@ -2129,6 +2132,7 @@
             orders: loadPersistedOrders(),
             adSpend: loadPersistedAdSpend(),
             unclassified: loadPersistedUnclassified(),
+            withdrawals: loadPersistedWithdrawals(),
             pencairan: loadPersistedPencairan(),
             hppVersions: hppVersions,
             skuOverrides: loadSkuOverrides(),

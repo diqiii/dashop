@@ -73,7 +73,37 @@ export async function onRequestGet({ request, env }) {
             adCampaigns = cRows.results || [];
         } catch (e) { /* tabel ad_campaigns belum dibuat */ }
 
-        return withCors(json({ orders, adSpend, unclassified, pencairan, hppVersions, skuOverrides, returConfirmations, adCampaigns }));
+        let withdrawals = {};
+        try {
+            const wRows = await db.prepare('SELECT * FROM withdrawals').all();
+            for (const r of (wRows.results || [])) {
+                withdrawals[r.key] = {
+                    key: r.key,
+                    platform: r.platform || '',
+                    refId: r.refId || '',
+                    account: r.account || '',
+                    description: r.description || '',
+                    status: r.status || '',
+                    amount: r.amount || 0,
+                    timestamp: r.timestamp || 0
+                };
+            }
+        } catch (e) { /* tabel withdrawals belum dibuat */ }
+
+        let calcSession = null;
+        try {
+            const csRow = await db.prepare(`SELECT * FROM calc_session WHERE id = 'daily'`).first();
+            if (csRow) {
+                calcSession = {
+                    dateStr: csRow.dateStr || '',
+                    selectedIds: csRow.selectedJson ? JSON.parse(csRow.selectedJson) : [],
+                    unmatchedList: csRow.unmatchedJson ? JSON.parse(csRow.unmatchedJson) : [],
+                    updatedAt: Number(csRow.updatedAt) || 0
+                };
+            }
+        } catch (e) { /* tabel calc_session belum dibuat */ }
+
+        return withCors(json({ orders, adSpend, unclassified, withdrawals, pencairan, hppVersions, skuOverrides, returConfirmations, adCampaigns, calcSession }));
     } catch (e) {
         return withCors(json({ error: 'Gagal mengambil data: ' + e.message }, 500));
     }
@@ -316,11 +346,68 @@ export async function onRequestPost({ request, env }) {
             }
         }
 
+        // 8. Smart Diff Withdrawals (batch terpisah + auto-create tabel)
+        let withdrawalsWrites = 0;
+        if (data.withdrawals && typeof data.withdrawals === 'object') {
+            try {
+                await db.prepare(
+                    `CREATE TABLE IF NOT EXISTS withdrawals (
+                        key TEXT PRIMARY KEY,
+                        platform TEXT DEFAULT '',
+                        refId TEXT DEFAULT '',
+                        account TEXT DEFAULT '',
+                        description TEXT DEFAULT '',
+                        status TEXT DEFAULT '',
+                        amount REAL DEFAULT 0,
+                        timestamp INTEGER DEFAULT 0
+                    )`
+                ).run();
+                const existingW = new Map();
+                const curWRows = await db.prepare('SELECT * FROM withdrawals').all();
+                for (const r of (curWRows.results || [])) existingW.set(r.key, r);
+                const wStatements = [];
+                const seenW = new Set();
+                for (const key of Object.keys(data.withdrawals)) {
+                    const w = data.withdrawals[key];
+                    if (!w || typeof w.amount !== 'number') continue;
+                    seenW.add(key);
+                    const cur = existingW.get(key);
+                    const st = w.status || '';
+                    if (!cur || Number(cur.amount) !== w.amount || (cur.status || '') !== st) {
+                        wStatements.push(db.prepare(
+                            `INSERT INTO withdrawals (key, platform, refId, account, description, status, amount, timestamp)
+                             VALUES (?,?,?,?,?,?,?,?)
+                             ON CONFLICT(key) DO UPDATE SET
+                                status = excluded.status,
+                                amount = excluded.amount,
+                                account = COALESCE(NULLIF(excluded.account, ''), withdrawals.account)`
+                        ).bind(
+                            key,
+                            w.platform || '',
+                            w.refId || '',
+                            w.account || '',
+                            w.description || 'Penarikan Dana',
+                            st,
+                            w.amount,
+                            Number(w.timestamp) || 0
+                        ));
+                    }
+                }
+                for (const oldKey of existingW.keys()) {
+                    if (!seenW.has(oldKey)) wStatements.push(db.prepare('DELETE FROM withdrawals WHERE key = ?').bind(oldKey));
+                }
+                if (wStatements.length > 0) {
+                    await runBatched(db, wStatements);
+                    withdrawalsWrites = wStatements.length;
+                }
+            } catch (e) { /* abaikan bila tabel belum siap */ }
+        }
+
         return withCors(json({
             success: true,
             ordersCount: Object.keys(incomingOrders).length,
             pencairanSaved,
-            writesExecuted: statements.length + pencairanWrites
+            writesExecuted: statements.length + pencairanWrites + withdrawalsWrites
         }));
     } catch (e) {
         return withCors(json({ error: 'Gagal menyimpan data: ' + e.message }, 500));

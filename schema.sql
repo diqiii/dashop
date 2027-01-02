@@ -37,6 +37,17 @@ CREATE TABLE IF NOT EXISTS unclassified (
     timestamp INTEGER
 );
 
+CREATE TABLE IF NOT EXISTS withdrawals (
+    key TEXT PRIMARY KEY,
+    platform TEXT DEFAULT '',
+    refId TEXT DEFAULT '',
+    account TEXT DEFAULT '',
+    description TEXT DEFAULT '',
+    status TEXT DEFAULT '',
+    amount REAL DEFAULT 0,
+    timestamp INTEGER DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS hpp_prices (
     versionId TEXT,
     label TEXT,
@@ -116,4 +127,13 @@ CREATE TABLE IF NOT EXISTS sync_jobs (
     ordersSaved INTEGER DEFAULT 0,
     shopeeCount INTEGER DEFAULT 0,
     tiktokCount INTEGER DEFAULT 0
+);
+
+-- Sesi checklist harian Kalkulator HPP lintas perangkat (HP, Dashboard Web, Ekstensi Chrome)
+CREATE TABLE IF NOT EXISTS calc_session (
+    id TEXT PRIMARY KEY,
+    dateStr TEXT DEFAULT '',
+    selectedJson TEXT DEFAULT '[]',
+    unmatchedJson TEXT DEFAULT '[]',
+    updatedAt INTEGER DEFAULT 0
 );
